@@ -72,6 +72,12 @@ HAL_StatusTypeDef M3508_Init(void)
     PID_Init(&m3508_data2[Motor6_3508_2].speed_pid,14.0f,0.25f,2.0f,8000,-8000,&speed_im);
     PID_Init(&m3508_data2[Motor7_3508_2].speed_pid,14.0f,0.25f,2.0f,8000,-8000,&speed_im);
     PID_Init(&m3508_data2[Motor8_3508_2].speed_pid,14.0f,0.25f,2.0f,8000,-8000,&speed_im);
+
+    // hfdcan1 上 5~8 号（MODE_5 升降用），之前漏了初始化，PID 全 0 会导致输出恒 0
+    PID_Init(&m3508_data[Motor5_3508].speed_pid,24.0f,0.25f,2.0f,15000,-15000,&speed_im);
+    PID_Init(&m3508_data[Motor6_3508].speed_pid,24.0f,0.25f,2.0f,15000,-15000,&speed_im);
+    PID_Init(&m3508_data[Motor7_3508].speed_pid,24.0f,0.25f,2.0f,15000,-15000,&speed_im);
+    PID_Init(&m3508_data[Motor8_3508].speed_pid,24.0f,0.25f,2.0f,15000,-15000,&speed_im);
     return HAL_OK;
 }
 

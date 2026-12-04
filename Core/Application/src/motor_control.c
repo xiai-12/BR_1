@@ -3,28 +3,10 @@
 
 int16_t amp_zero[8] = {0};
 int16_t amp[8] = {0};
-osSemaphoreId_t LzBinarySemHandle;
-
-/* ==================== 模式5：4电机位置环 + 速度环 双闭环同步升降 ==================== */
-#define MODE5_GEAR_RATIO       19.2032f
-#define MODE5_POSITION_KP      40.0f
-#define MODE5_SYNC_KP          60.0f
-#define MODE5_MAX_RPM          60.0f
-#define MODE5_SYNC_MAX_RPM     15.0f
-#define MODE5_PAIR_KP          40.0f
-#define MODE5_PAIR_KD          0.12f
-#define MODE5_PAIR_MAX_RPM     8.0f
-#define MODE5_PAIR_RATE_ALPHA  0.25f
-#define MODE5_ACCEL_RPM_S      120.0f
-#define MODE5_PERIOD_S         0.005f
-#define MODE5_POS_DEADBAND     0.002f
-
-/* 每个电机相对"电机自身正方向"的机械方向系数（+1 同向，-1 反向取反） */
-static const float mode5_direction[4] = {-1.0f, 1.0f, -1.0f, 1.0f};
-static uint8_t mode5_active;
-const osSemaphoreAttr_t LzBinarySem_attributes = {
-    .name = "LzBinarySem"
-  };
+// osSemaphoreId_t LzBinarySemHandle;
+// const osSemaphoreAttr_t LzBinarySem_attributes = {
+//     .name = "LzBinarySem"
+//   };
 
 static int16_t limit_constrain_(int32_t res)
 {
@@ -46,92 +28,6 @@ Trace motor2_trace={
     .vmax = 0.08f,  //  最大速度，单位 m/s
     .acc = 0.08f    //  加速度，单位 m/s
 };
-
-void Mode5_GetPositions(float positions[4])
-{
-    for (uint8_t i = 0; i < 4; i++)
-    {
-        positions[i] = mode5_direction[i] * m3508_data[i + 4].turns / MODE5_GEAR_RATIO;
-    }
-}
-
-static void Mode5_Control(float target_pos)
-{
-    static float common_rpm;
-    static float pair_speed_error_rpm;
-    if (!mode5_active)
-    {
-        common_rpm = 0.0f;
-        pair_speed_error_rpm = 0.0f;
-        for (uint8_t i = 0; i < 4; i++)
-        {
-            PID_Structor *pid = &m3508_data[i + 4].speed_pid;
-            PID_Reset(pid);
-            pid->Out_last = 0.0f;
-        }
-        mode5_active = 1U;
-    }
-
-    float positions[4];
-    Mode5_GetPositions(positions);
-    const float average = (positions[0] + positions[1] + positions[2] + positions[3]) * 0.25f;
-    const float group_error = target_pos - average;
-
-    float requested_rpm = 0.0f;
-    if (fabsf(group_error) > MODE5_POS_DEADBAND)
-    {
-        requested_rpm = fmaxf(-MODE5_MAX_RPM,
-                              fminf(MODE5_MAX_RPM, MODE5_POSITION_KP * group_error));
-    }
-    float sync_rpm[4];
-    for (uint8_t i = 0; i < 4; i++)
-    {
-        sync_rpm[i] = MODE5_SYNC_KP * (average - positions[i]);
-    }
-
-    /* ID5 与 ID8 额外互相纠偏，速度差用来抑制追赶时的过冲。 */
-    const uint8_t id5 = 0;   /* 本组第1个 = ID5 */
-    const uint8_t id8 = 3;   /* 本组第4个 = ID8 */
-    const float speed5 = mode5_direction[id5] * (float)m3508_data[id5 + 4].speed / MODE5_GEAR_RATIO;
-    const float speed8 = mode5_direction[id8] * (float)m3508_data[id8 + 4].speed / MODE5_GEAR_RATIO;
-    pair_speed_error_rpm += MODE5_PAIR_RATE_ALPHA * ((speed8 - speed5) - pair_speed_error_rpm);
-    const float pair_error = positions[id8] - positions[id5];
-    const float pair_sync_rpm = fmaxf(-MODE5_PAIR_MAX_RPM, fminf(MODE5_PAIR_MAX_RPM,
-                                      MODE5_PAIR_KP * pair_error + MODE5_PAIR_KD * pair_speed_error_rpm));
-    sync_rpm[id5] += pair_sync_rpm;
-    sync_rpm[id8] -= pair_sync_rpm;
-
-    /* 同比例限幅保留各路纠偏比例，并给纠偏预留公共速度余量。 */
-    float min_sync = 0.0f;
-    float max_sync = 0.0f;
-    for (uint8_t i = 0; i < 4; i++)
-    {
-        min_sync = fminf(min_sync, sync_rpm[i]);
-        max_sync = fmaxf(max_sync, sync_rpm[i]);
-    }
-    const float peak_sync = fmaxf(-min_sync, max_sync);
-    const float sync_scale = peak_sync > MODE5_SYNC_MAX_RPM ? MODE5_SYNC_MAX_RPM / peak_sync : 1.0f;
-    const float common_min = -MODE5_MAX_RPM - min_sync * sync_scale;
-    const float common_max = MODE5_MAX_RPM - max_sync * sync_scale;
-    requested_rpm = fmaxf(common_min, fminf(common_max, requested_rpm));
-
-    const float max_step = MODE5_ACCEL_RPM_S * MODE5_PERIOD_S;
-    common_rpm += fmaxf(-max_step, fminf(max_step, requested_rpm - common_rpm));
-    common_rpm = fmaxf(common_min, fminf(common_max, common_rpm));
-
-    for (uint8_t i = 0; i < 4; i++)
-    {
-        float speed_ref = common_rpm + sync_rpm[i] * sync_scale;
-
-        if (common_rpm == 0.0f && fabsf(target_pos - positions[i]) <= MODE5_POS_DEADBAND)
-        {
-            speed_ref = 0.0f;
-        }
-        amp[i + 4] = M3508_speed_ctl(&m3508_data[i + 4], mode5_direction[i] * speed_ref);
-    }
-
-    M3508_SendData(&hfdcan1, &m3508_tx_header_2, amp);
-}
 
 void StartMotorCtlTask(void *argument)
 {
@@ -165,12 +61,6 @@ void StartMotorCtlTask(void *argument)
             Serial_cmd_structor.location_tar = Serial_cmd_structor.speed_tar = 0;
         }
         btn_last = nrf_chassis_cmd.button;
-
-        // MODE_5 非激活时清标志，下次进入重新初始化
-        if (Serial_cmd_structor.motor_mode != MODE_5 || Serial_cmd_structor.debug_mode != DEBUG_FALSE)
-        {
-            mode5_active = 0U;
-        }
 
         // 按键或者串口开启二选一
         //if ((Serial_cmd_structor.debug_mode == DEBUG_FALSE || nrf_chassis_cmd.keys == 4) && !stop_flag)
@@ -373,9 +263,6 @@ void StartMotorCtlTask(void *argument)
                     // amp[Motor1_3508_2] = M3508_speed_ctl(&m3508_data2[Motor1_3508_2], motor1_trace.vref/0.042f * RAD_S_TO_RPM);
                     // amp[Motor2_3508_2] = M3508_speed_ctl(&m3508_data2[Motor2_3508_2], motor2_trace.vref/0.042f * RAD_S_TO_RPM);
                     // M3508_SendData(&hfdcan2,&m3508_tx_header_1, amp);
-                    break;
-                case MODE_5:
-                    Mode5_Control(Serial_cmd_structor.speed_tar);
                     break;
                 default:
                     break;

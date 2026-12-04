@@ -448,13 +448,6 @@ void StartSerialTxTask(void *argument)
                         SERIAL_printf("%f,%f,%f,%f\r\n",m3508_data[Motor4_3508].speed_pid.Tar,m3508_data[Motor4_3508].speed_pid.Act);
                     }
                 break;
-                case MODE_5:
-                {
-                    float position[4];
-                    Mode5_GetPositions(position);
-                    SERIAL_printf("%.6f,%.6f,%.6f,%.6f\r\n", position[0], position[1], position[2], position[3]);
-                    break;
-                }
                 default:
                 break;
             }
