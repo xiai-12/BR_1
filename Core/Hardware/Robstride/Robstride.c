@@ -84,7 +84,8 @@ static uint8_t s_can_bus_ready = 0;     /* CAN 总线已启动标志，可重入
  *         4) Start + 打开 RX FIFO0 新消息中断
  * @retval HAL_OK / HAL_ERROR
  */
-HAL_StatusTypeDef RobStride_CAN_Init(void)
+HAL_StatusTypeDef
+RobStride_CAN_Init(void)
 {
     if (s_can_bus_ready) return HAL_OK;
 

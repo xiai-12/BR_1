@@ -35,16 +35,31 @@ typedef struct
 typedef struct
 {
     uint8_t header1;
+    uint8_t type;
+    uint8_t data_length;
     int32_t pos_x;
     int32_t pos_y;
     int32_t yaw;
     uint8_t tail;
 }Vision_Lia_raw_pos;
 
+typedef struct
+{
+    uint8_t header1;
+    uint8_t type;
+    uint8_t data_length;
+    int32_t tar_x;
+    int32_t tar_y;
+    int32_t tar_yaw;
+    uint8_t tail;
+}Vision_Lia_raw_pos_tar;
+
 extern Vision_Lia_raw vision_lia_raw;
 extern Vision_Lia_raw_pos vision_lia_raw_pos;
+extern Vision_Lia_raw_pos_tar vision_lia_raw_tar;
 
 void Visual_Receive(const uint8_t *data);
 void Visual_Receice_pos(const uint8_t *data);
+void Visual_Receice_tar(const uint8_t *data);
 
 #endif //INC_3_CHASSIS_CONNECT_H

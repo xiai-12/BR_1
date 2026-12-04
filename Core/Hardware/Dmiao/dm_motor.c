@@ -143,17 +143,22 @@ void dm_motor_switch_mode(FDCAN_HandleTypeDef* hcan,motor_t* motor,uint8_t mode)
 }
 
 // dm-j4340-2ec 电机回调函数
-void dm_motor_callback(FDCAN_RxHeaderTypeDef* hdr,uint8_t* data)
+void dm_motor_callback(FDCAN_RxHeaderTypeDef* hdr, uint8_t* data)
 {
-    // 请求的rid的返回帧
+    motor_t* motor;
+
+    // 根据反馈帧 CAN ID（= mst_id）选电机
+    switch (hdr->Identifier)
+    {
+    case 0x10: motor = &dm_motor[Motor1]; break;   // Motor1
+    case 0x20: motor = &dm_motor[Motor2]; break;   // Motor2
+    default:   return;                             // 未知 ID，丢弃
+    }
+
     if (data[2] == 0x33)
-    {
-        receive_motor_data(&dm_motor[Motor1], data);
-    }
+        receive_motor_data(motor, data);   // 读参数回帧
     else
-    {
-        dm_motor_fbdata(&dm_motor[Motor1],data);
-    }
+        dm_motor_fbdata(motor, data);      // 普通反馈帧
 }
 
 

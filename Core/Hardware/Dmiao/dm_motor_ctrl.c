@@ -22,13 +22,24 @@ void dm_motor_init(void)
 	dm_motor[Motor1].id = 0x01;
 	dm_motor[Motor1].mst_id = 0x10;	// 实际没有用上，只做标识作用
 	dm_motor[Motor1].tmp.read_flag = 1;
-	dm_motor[Motor1].ctrl.mode 	= mit_mode;
+	dm_motor[Motor1].ctrl.mode 	= pos_mode;
 	dm_motor[Motor1].ctrl.vel_set 	= 0.0f;
 	dm_motor[Motor1].ctrl.pos_set 	= 0.0f;
 	dm_motor[Motor1].ctrl.tor_set 	= 0.0f;
 	dm_motor[Motor1].ctrl.cur_set 	= 0.0f;
 	dm_motor[Motor1].ctrl.kp_set 	= 0.0f;
 	dm_motor[Motor1].ctrl.kd_set 	= 0.0f;
+
+	dm_motor[Motor2].id = 0x02;
+	dm_motor[Motor2].mst_id = 0x20;
+	dm_motor[Motor2].tmp.read_flag = 1;
+	dm_motor[Motor2].ctrl.mode 	= pos_mode;
+	dm_motor[Motor2].ctrl.vel_set 	= 0.0f;
+	dm_motor[Motor2].ctrl.pos_set 	= 0.0f;
+	dm_motor[Motor2].ctrl.tor_set 	= 0.0f;
+	dm_motor[Motor2].ctrl.cur_set 	= 0.0f;
+	dm_motor[Motor2].ctrl.kp_set 	= 0.0f;
+	dm_motor[Motor2].ctrl.kd_set 	= 0.0f;
 }
 /**
 ************************************************************************

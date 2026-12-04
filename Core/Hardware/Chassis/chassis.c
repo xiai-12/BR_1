@@ -7,42 +7,29 @@
  */
 #include "main.h"
 #include "chassis.h"
-
+#define CHASSIS_MOTOR_SIGN  (-1.0f)   // 电机方向：+1=逆时针为正，-1=顺时针为正
+#define CHASSIS_YAW_SIGN    (+1.0f)   // 坐标系：+1=右手系逆时针为正，-1=左手系顺时针为正
 /*
  *        布局示意图：
  *                       ↑ X (前进方向)
  *                 LF      a=轮距/2      RF
  *               0 ┌─────────────────────┐ 3
  *                 │                     │
- *         Y ←     │          Z          │  b=轴距/2
+ *                 │          Z          │  b=轴距/2  -> Y
  *                 │                     │
  *               1 └─────────────────────┘ 2
  *                 LB                   RB
  *
- *  9.26 规定的是 电机逆时针旋转方向为正
+ *规定 采用右手坐标系，电机逆时针旋转方向为正
  *
- *  实际：
+ *   id4        id3
+ *           x
+ *           ↑
+ *           │
+ *           |—————>y
  *
- *     id2     id3
+ *   id1        id2
  *
- *
- *     id1     id4
- *                  x
- *                  |
- *                  |
- *          y <—— ——
- *
- *
- *     id4     id3
- *
- *
- *     id1     id2
- *
- *
- *  leida    x<—— ——
- *                   |
- *                   |
- *                   y
  */
 
 Chassis_t Chassis;
@@ -224,10 +211,10 @@ Chassis_WheelType_t Chassis_IK_Body2Wheel(Chassis_Velocity_t* BodyVelocity) {
     float v_y = BodyVelocity->v_y;
     float w = BodyVelocity->w;
 
-    wheel.LF = (-v_x * SQRT2_2 + v_y * SQRT2_2 + w * CHASSIS_R) / CHASSIS_S;
-    wheel.LB = (-v_x * SQRT2_2 - v_y * SQRT2_2 + w * CHASSIS_R) / CHASSIS_S;
-    wheel.RB = (+v_x * SQRT2_2 - v_y * SQRT2_2 + w * CHASSIS_R) / CHASSIS_S;
-    wheel.RF = (+v_x * SQRT2_2 + v_y * SQRT2_2 + w * CHASSIS_R) / CHASSIS_S;
+    wheel.LF = CHASSIS_MOTOR_SIGN * (-v_x * SQRT2_2 - v_y * SQRT2_2 + CHASSIS_YAW_SIGN  * w * CHASSIS_R) / CHASSIS_S;
+    wheel.LB = CHASSIS_MOTOR_SIGN * (-v_x * SQRT2_2 + v_y * SQRT2_2 + CHASSIS_YAW_SIGN  * w * CHASSIS_R) / CHASSIS_S;
+    wheel.RB = CHASSIS_MOTOR_SIGN * (+v_x * SQRT2_2 + v_y * SQRT2_2 + CHASSIS_YAW_SIGN  * w * CHASSIS_R) / CHASSIS_S;
+    wheel.RF = CHASSIS_MOTOR_SIGN * (+v_x * SQRT2_2 - v_y * SQRT2_2 + CHASSIS_YAW_SIGN  * w * CHASSIS_R) / CHASSIS_S;
 
     return wheel;
 }
@@ -241,8 +228,8 @@ Chassis_WheelType_t Chassis_IK_Body2Wheel(Chassis_Velocity_t* BodyVelocity) {
 Chassis_WheelType_t Chassis_IK_Global2Wheel(Chassis_Velocity_t* GlobalVelocity, float Yaw) {
     Chassis_Velocity_t body;
 
-    body.v_x = GlobalVelocity->v_x * cosf(Yaw) + GlobalVelocity->v_y * sinf(Yaw);
-    body.v_y = -GlobalVelocity->v_x * sinf(Yaw) + GlobalVelocity->v_y * cosf(Yaw);
+    body.v_x = GlobalVelocity->v_x * cosf(Yaw) +  CHASSIS_YAW_SIGN  * GlobalVelocity->v_y * sinf(Yaw);
+    body.v_y = -CHASSIS_YAW_SIGN  * GlobalVelocity->v_x * sinf(Yaw) + GlobalVelocity->v_y * cosf(Yaw);
     body.w = GlobalVelocity->w;
 
     return Chassis_IK_Body2Wheel(&body);
@@ -261,9 +248,9 @@ Chassis_Velocity_t Chassis_FK_Wheel2Body(Chassis_WheelType_t* Wheel) {
     float RF = Wheel->RF;
     float RB = Wheel->RB;
 
-    BodyVelocity.v_x = -(+LF + LB - RB - RF) * CHASSIS_S * SQRT2 / 4.0f;
-    BodyVelocity.v_y = -(-LF + LB + RB - RF) * CHASSIS_S * SQRT2 / 4.0f;
-    BodyVelocity.w = (LF + LB + RB + RF) * CHASSIS_S / (4.0f * CHASSIS_R);
+    BodyVelocity.v_x = CHASSIS_MOTOR_SIGN * -(+LF + LB - RB - RF) * CHASSIS_S * SQRT2 / 4.0f;
+    BodyVelocity.v_y = -CHASSIS_MOTOR_SIGN * -(-LF + LB + RB - RF) * CHASSIS_S * SQRT2 / 4.0f;
+    BodyVelocity.w   = CHASSIS_MOTOR_SIGN * CHASSIS_YAW_SIGN  * (LF + LB + RB + RF) * CHASSIS_S / (4.0f * CHASSIS_R);
 
     return BodyVelocity;
 }
@@ -281,8 +268,8 @@ Chassis_Velocity_t Chassis_FK_Wheel2Global(Chassis_WheelType_t* Wheel, float Yaw
     float cos_yaw = cosf(Yaw);
     float sin_yaw = sinf(Yaw);
 
-    GlobalVelocity.v_x = BodyVelocity.v_x * cos_yaw - BodyVelocity.v_y * sin_yaw;
-    GlobalVelocity.v_y = BodyVelocity.v_x * sin_yaw + BodyVelocity.v_y * cos_yaw;
+    GlobalVelocity.v_x = BodyVelocity.v_x * cos_yaw - CHASSIS_YAW_SIGN * BodyVelocity.v_y * sin_yaw;
+    GlobalVelocity.v_y = CHASSIS_YAW_SIGN * BodyVelocity.v_x * sin_yaw + BodyVelocity.v_y * cos_yaw;
     GlobalVelocity.w = BodyVelocity.w;
 
     return GlobalVelocity;

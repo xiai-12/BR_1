@@ -81,6 +81,12 @@ void StartVisionCmdTask(void *argument)
     {
         if (vision_uart.line_rx_flag)
         {
+            //SERIAL_printf("%s\r\n",vision_uart.cmd_line);
+
+            for (uint16_t i = 0; i < vision_uart.line_rx_len; i++)
+                SERIAL_printf("%02X ", vision_uart.cmd_line[i]);
+            SERIAL_printf("\r\n");
+
             Parse_vision_line(vision_uart.cmd_line,vision_uart.line_rx_len);
             vision_uart.line_rx_flag = 0;
         }
@@ -231,26 +237,41 @@ void Parse_serial_line(char *cmd)
                 }
                 break;
             case MODE_3:
+                // if (Serial_cmd_structor.angle == 0)
+                // {
+                //     pid_ptr = &(m3508_data[Motor5_3508].speed_pid);
+                // }
+                // else if (Serial_cmd_structor.angle == 90)
+                // {
+                //     pid_ptr = &(m3508_data[Motor6_3508].speed_pid);
+                // }
+                // else if (Serial_cmd_structor.angle == 180)
+                // {
+                //     pid_ptr = &(m3508_data[Motor7_3508].speed_pid);
+                // }
+                // else
+                // {
+                //     pid_ptr = &(m3508_data[Motor8_3508].speed_pid);
+                // }
+                pid_ptr = &(m3508_data[Motor1_3508].speed_pid);
+                break;
+            case MODE_4:
                 if (Serial_cmd_structor.angle == 0)
                 {
-                    pid_ptr = &(m3508_data[Motor5_3508].speed_pid);
+                    pid_ptr = &(m3508_data[Motor1_3508].speed_pid);
                 }
                 else if (Serial_cmd_structor.angle == 90)
                 {
-                    pid_ptr = &(m3508_data[Motor6_3508].speed_pid);
+                    pid_ptr = &(m3508_data[Motor2_3508].speed_pid);
                 }
                 else if (Serial_cmd_structor.angle == 180)
                 {
-                    pid_ptr = &(m3508_data[Motor7_3508].speed_pid);
+                    pid_ptr = &(m3508_data[Motor3_3508].speed_pid);
                 }
-                else
+                else if (Serial_cmd_structor.angle == 270)
                 {
-                    pid_ptr = &(m3508_data[Motor8_3508].speed_pid);
+                    pid_ptr = &(m3508_data[Motor4_3508].speed_pid);
                 }
-                //pid_ptr = &(m3508_data[Motor5_3508].speed_pid);
-                break;
-            case MODE_4:
-                pid_ptr = &(m3508_data2[Motor1_3508_2].speed_pid);
                 break;
             default:
                 break;
@@ -286,10 +307,11 @@ void Parse_serial_line(char *cmd)
                     break;
                 }
             }
-            // PID_ModifyParams(&m3508_data[Motor6_3508].speed_pid,pid_ptr->kp,pid_ptr->ki,pid_ptr->kd);
-            // PID_ModifyParams(&m3508_data[Motor7_3508].speed_pid,pid_ptr->kp,pid_ptr->ki,pid_ptr->kd);
-            // PID_ModifyParams(&m3508_data[Motor8_3508].speed_pid,pid_ptr->kp,pid_ptr->ki,pid_ptr->kd);
-            PID_ModifyParams(&m3508_data2[Motor2_3508_2].speed_pid,pid_ptr->kp,pid_ptr->ki,pid_ptr->kd);
+
+            PID_ModifyParams(&m3508_data[Motor2_3508].speed_pid,pid_ptr->kp,pid_ptr->ki,pid_ptr->kd);
+            PID_ModifyParams(&m3508_data[Motor3_3508].speed_pid,pid_ptr->kp,pid_ptr->ki,pid_ptr->kd);
+            PID_ModifyParams(&m3508_data[Motor4_3508].speed_pid,pid_ptr->kp,pid_ptr->ki,pid_ptr->kd);
+
             SERIAL_printf("kp:%3f ki:%3f kd:%3f kt:%3f\r\n",pid_ptr->kp,pid_ptr->ki,pid_ptr->kd,Serial_cmd_structor.kt);
         }
         return;
@@ -323,19 +345,32 @@ void Parse_vision_line(const uint8_t* cmd, uint16_t len)
         }
         break;
     case 0x7E:
-        if (len == 14 && cmd[13] == 0x21)
         {
-            Visual_Receice_pos(cmd);
-            float rx   = (float)vision_lia_raw_pos.pos_x / pos_scale_rate;
-            float ry   = (float)vision_lia_raw_pos.pos_y / pos_scale_rate;
-            float ryaw = (float)vision_lia_raw_pos.yaw   / pos_scale_rate;
+            if (len == 16)
+            {
+                Visual_Receice_pos(cmd);
+                float rx   = (float)vision_lia_raw_pos.pos_x / pos_scale_rate;
+                float ry   = (float)vision_lia_raw_pos.pos_y / pos_scale_rate;
+                float ryaw = (float)vision_lia_raw_pos.yaw   / pos_scale_rate;
 
-            float val[3];
-            Radar_Filter( rx, ry, ryaw,val);
-            Vision_cmd_structor.pos_x = val[0];
-            Vision_cmd_structor.pos_y = val[1];
-            Vision_cmd_structor.yaw   = val[2];
-            //SERIAL_printf("%f,%f,%f,%f,%f\r\n",Vision_cmd_structor.pos_x,Vision_cmd_structor.pos_y,Vision_cmd_structor.yaw,Chassis.targetVel.v_x, Chassis.targetVel.v_y);
+                float val[3];
+                //Radar_Filter( rx, ry, ryaw,val);
+                // Vision_cmd_structor.pos_x = val[0];
+                // Vision_cmd_structor.pos_y = val[1];
+                // Vision_cmd_structor.yaw   = val[2];
+                Vision_cmd_structor.pos_x = rx;
+                Vision_cmd_structor.pos_y = ry;
+                Vision_cmd_structor.yaw =  ryaw;
+                //SERIAL_printf("pos:%f,%f,%f\r\n",Vision_cmd_structor.pos_x,Vision_cmd_structor.pos_y,Vision_cmd_structor.yaw);
+            }
+            else if (len == 32)
+            {
+                Visual_Receice_tar(cmd);
+                Vision_cmd_structor.pos_x_tar   = (float)vision_lia_raw_tar.tar_x / pos_scale_rate;
+                Vision_cmd_structor.pos_y_tar   = (float)vision_lia_raw_tar.tar_y / pos_scale_rate;
+                Vision_cmd_structor.yaw_tar     = (float)vision_lia_raw_tar.tar_yaw   / pos_scale_rate;
+                SERIAL_printf("tar:%f,%f,%f\r\n",Vision_cmd_structor.pos_x_tar,Vision_cmd_structor.pos_y_tar,Vision_cmd_structor.yaw_tar);
+            }
         }
         break;
     default:
@@ -353,11 +388,17 @@ void StartSerialTxTask(void *argument)
     /* Infinite loop */
     for(;;)
     {
-        //SERIAL_printf("%f,%f,%f\r\n",Vision_cmd_structor.pos_x,Vision_cmd_structor.pos_y,Vision_cmd_structor.yaw);
-        // SERIAL_printf("%f,%f,%f,%f,%f,%f,%f,%f\r\n",Chassis.GlobalPos.x,Chassis.GlobalPos.y,Chassis.GlobalPos.yaw,
+        //SERIAL_printf("%f,%f,%f,%f,%f,%f\r\n",nrf_chassis_cmd.vx,nrf_chassis_cmd.vy,nrf_chassis_cmd.w,chassis_speed.v_x,chassis_speed.v_y,chassis_speed.w);
+        //SERIAL_printf("%f,%f,%f,%f\r\n",m3508_data[Motor1_3508].turns,m3508_data[Motor2_3508].turns,m3508_data[Motor3_3508].turns,m3508_data[Motor4_3508].turns);
+        //SERIAL_printf("%f,%f,%f\r\n",Chassis.GlobalPos.x,Chassis.GlobalPos.y,Chassis.GlobalPos.yaw);
+         //SERIAL_printf("%f,%f,%f,%f,%f,%f,%f,%f\r\n",Chassis.GlobalPos.x,Chassis.GlobalPos.y,Chassis.GlobalPos.yaw,
         //     Vision_cmd_structor.pos_x,Vision_cmd_structor.pos_y,Vision_cmd_structor.yaw,Total_trace.vref,Total_trace.pos_target);
         //SERIAL_printf("%f,%f,%f,%f,%f\r\n",Pos_x_trace.pos_target,Pos_y_trace.pos_target,Chassis.targetPos.yaw,m3508_data[Motor1_3508].speed_pid.Tar,m3508_data[Motor2_3508].speed_pid.Tar);
         //SERIAL_printf("%f,%f,%f,%f\r\n",m3508_data2[Motor1_3508_2].turns,m3508_data2[Motor1_3508_2].angle,m3508_data2[Motor2_3508_2].turns,m3508_data2[Motor2_3508_2].angle);
+
+        // SERIAL_printf("%f,%f,%f,%f,%f,%f,%f,%f\r\n",m3508_data2[Motor5_3508_2].turns,m3508_data2[Motor6_3508_2].turns,m3508_data2[Motor7_3508_2].turns,m3508_data2[Motor8_3508_2].turns,
+        //     m3508_data2[Motor5_3508_2].speed_pid.Out,m3508_data2[Motor6_3508_2].speed_pid.Out,m3508_data2[Motor7_3508_2].speed_pid.Out,m3508_data2[Motor8_3508_2].speed_pid.Out);
+
         if (Serial_cmd_structor.debug_mode == DEBUG_FALSE)
         {
             switch (Serial_cmd_structor.motor_mode)
@@ -367,28 +408,53 @@ void StartSerialTxTask(void *argument)
                         chassis_speed.v_x,chassis_speed.v_y);
                 break;
                 case MODE_2:
+                    SERIAL_printf("%f,%f,%f,%f,%f,%f,%f,%f\r\n",
+                            m3508_data[Motor1_3508].speed_pid.Tar,m3508_data[Motor1_3508].speed_pid.Act,
+                            m3508_data[Motor2_3508].speed_pid.Tar,m3508_data[Motor2_3508].speed_pid.Act,
+                            m3508_data[Motor3_3508].speed_pid.Tar,m3508_data[Motor3_3508].speed_pid.Act,
+                            m3508_data[Motor4_3508].speed_pid.Tar,m3508_data[Motor4_3508].speed_pid.Act);
                     break;
                 case MODE_3:
                     // SERIAL_printf("%f,%f,%f,%f,%f,%f,%f,%f\r\n",m3508_data[Motor1_3508].speed_pid.Tar,m3508_data[Motor1_3508].speed_pid.Act,
                     //     m3508_data[Motor2_3508].speed_pid.Tar,m3508_data[Motor2_3508].speed_pid.Act,
                     //     m3508_data[Motor3_3508].speed_pid.Tar,m3508_data[Motor3_3508].speed_pid.Act,
                     //     m3508_data[Motor4_3508].speed_pid.Tar,m3508_data[Motor4_3508].speed_pid.Act);
-                    // SERIAL_printf("%f,%f,%f,%d,%d,%f,%f,%f\r\n",nrf_chassis_cmd.vx,nrf_chassis_cmd.vy,nrf_chassis_cmd.w,nrf_chassis_cmd.keys,
-                    //     nrf_chassis_cmd.link,Chassis.targetVel.v_x,Chassis.targetVel.v_y,Chassis.targetVel.w);
 
-                    SERIAL_printf("%f,%f,%f,%f,%f,%f,%f,%f\r\n",
-                            m3508_data[Motor5_3508].speed_pid.Tar,m3508_data[Motor5_3508].speed_pid.Act,
-                            m3508_data[Motor6_3508].speed_pid.Tar,m3508_data[Motor6_3508].speed_pid.Act,
-                            m3508_data[Motor7_3508].speed_pid.Tar,m3508_data[Motor7_3508].speed_pid.Act,
-                            m3508_data[Motor8_3508].speed_pid.Tar,m3508_data[Motor8_3508].speed_pid.Act);
+                    // SERIAL_printf("%f,%f,%f,%f,%f,%f,%f,%f\r\n",
+                    //         m3508_data[Motor1_3508].speed_pid.Tar,m3508_data[Motor1_3508].speed_pid.Act,
+                    //         m3508_data[Motor2_3508].speed_pid.Tar,m3508_data[Motor2_3508].speed_pid.Act,
+                    //         m3508_data[Motor3_3508].speed_pid.Tar,m3508_data[Motor3_3508].speed_pid.Act,
+                    //         m3508_data[Motor4_3508].speed_pid.Tar,m3508_data[Motor4_3508].speed_pid.Act);
 
-                    //SERIAL_printf("%f,%f,%f,%f,%f,%f\r\n",nrf_chassis_cmd.vx,nrf_chassis_cmd.vy,nrf_chassis_cmd.w,chassis_speed.v_x,chassis_speed.v_y,chassis_speed.w);
                 break;
                 case MODE_4:
-                    SERIAL_printf("%f,%f,%f,%f,%f,%f\r\n",
-                        m3508_data2[Motor1_3508_2].speed_pid.Tar,m3508_data2[Motor1_3508_2].speed_pid.Act,m3508_data2[Motor1_3508_2].speed_pid.Out,
-                        m3508_data2[Motor2_3508_2].speed_pid.Tar,m3508_data2[Motor2_3508_2].speed_pid.Act,m3508_data2[Motor2_3508_2].speed_pid.Out);
+                    // SERIAL_printf("%f,%f,%f,%f,%f,%f\r\n",
+                    //     m3508_data[Motor1_3508_2].speed_pid.Tar,m3508_data[Motor1_3508_2].speed_pid.Act,m3508_data[Motor1_3508_2].speed_pid.Out,
+                    //     m3508_data2[Motor2_3508_2].speed_pid.Tar,m3508_data2[Motor2_3508_2].speed_pid.Act,m3508_data2[Motor2_3508_2].speed_pid.Out);
+                    if (Serial_cmd_structor.angle == 0)
+                    {
+                        SERIAL_printf("%f,%f,%f,%f\r\n",m3508_data[Motor1_3508].speed_pid.Tar,m3508_data[Motor1_3508].speed_pid.Act);
+                    }
+                    else if (Serial_cmd_structor.angle == 90)
+                    {
+                        SERIAL_printf("%f,%f,%f,%f\r\n",m3508_data[Motor2_3508].speed_pid.Tar,m3508_data[Motor2_3508].speed_pid.Act);
+                    }
+                    else if (Serial_cmd_structor.angle == 180)
+                    {
+                        SERIAL_printf("%f,%f,%f,%f\r\n",m3508_data[Motor3_3508].speed_pid.Tar,m3508_data[Motor3_3508].speed_pid.Act);
+                    }
+                    else if (Serial_cmd_structor.angle == 270)
+                    {
+                        SERIAL_printf("%f,%f,%f,%f\r\n",m3508_data[Motor4_3508].speed_pid.Tar,m3508_data[Motor4_3508].speed_pid.Act);
+                    }
+                break;
+                case MODE_5:
+                {
+                    float position[4];
+                    Mode5_GetPositions(position);
+                    SERIAL_printf("%.6f,%.6f,%.6f,%.6f\r\n", position[0], position[1], position[2], position[3]);
                     break;
+                }
                 default:
                 break;
             }

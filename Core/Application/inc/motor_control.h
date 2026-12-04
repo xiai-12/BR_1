@@ -23,6 +23,8 @@
 #include "Robstride/Robstride.h"
 #include "Shengjiang/Shengjiang.h"
 
+void Mode5_GetPositions(float positions[4]);
+
 void Motor_Reset(void);
 
 #endif //ROBOCON_TEST_MOTOR_CONTROL_H

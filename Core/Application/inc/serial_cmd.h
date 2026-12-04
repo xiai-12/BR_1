@@ -24,7 +24,8 @@ typedef  enum MOTOR_MODE
     MODE_1 =1,
     MODE_2 =2,
     MODE_3 =3,
-    MODE_4 =4
+    MODE_4 =4,
+    MODE_5 =5
 }MOTOR_MODE;
 
 // 是否开启调试模式
@@ -63,6 +64,12 @@ typedef struct Vision_CMD_Structor
     float pos_x;
     float pos_y;
     float yaw;
+
+    float pos_x_tar;
+    float pos_y_tar;
+    float yaw_tar;
+    float w_tar;
+
 }Vision_CMD;
 
 // pid结构体可外部引用

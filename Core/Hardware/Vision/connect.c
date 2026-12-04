@@ -6,6 +6,7 @@
 Vision_Lia_raw vision_lia_raw={0};
 
 Vision_Lia_raw_pos vision_lia_raw_pos={0};
+Vision_Lia_raw_pos_tar vision_lia_raw_tar={0};
 /*
  * 共11个字节
  * data                           explain
@@ -32,10 +33,23 @@ void Visual_Receive(const uint8_t *data) {
 void Visual_Receice_pos(const uint8_t *data)
 {
     vision_lia_raw_pos.header1 = data[0];
-    vision_lia_raw_pos.pos_x = (int32_t)(data[1]<<24 | data[2]<<16 | data[3]<<8 | data[4]);
-    vision_lia_raw_pos.pos_y = (int32_t)(data[5]<<24 | data[6]<<16 | data[7]<<8 | data[8]);
-    vision_lia_raw_pos.yaw = (int32_t)(data[9]<<24 | data[10]<<16 | data[11]<<8 | data[12]);
-    vision_lia_raw_pos.tail = data[13];
+    vision_lia_raw_pos.type = data[1];
+    vision_lia_raw_pos.data_length = data[2];
+    vision_lia_raw_pos.pos_x = (int32_t)(data[3]<<24 | data[4]<<16 | data[5]<<8 | data[6]);
+    vision_lia_raw_pos.pos_y = (int32_t)(data[7]<<24 | data[8]<<16 | data[9]<<8 | data[10]);
+    vision_lia_raw_pos.yaw = (int32_t)(data[11]<<24 | data[12]<<16 | data[13]<<8 | data[14]);
+    vision_lia_raw_pos.tail = data[15];
+}
+
+void Visual_Receice_tar(const uint8_t *data)
+{
+    vision_lia_raw_tar.header1 = data[16];
+    vision_lia_raw_tar.type = data[17];
+    vision_lia_raw_tar.data_length = data[18];
+    vision_lia_raw_tar.tar_x = (int32_t)(data[19]<<24 | data[20]<<16 | data[21]<<8 | data[22]);
+    vision_lia_raw_tar.tar_y = (int32_t)(data[23]<<24 | data[24]<<16 | data[25]<<8 | data[26]);
+    vision_lia_raw_tar.tar_yaw = (int32_t)(data[27]<<24 | data[28]<<16 | data[29]<<8 | data[30]);
+    vision_lia_raw_tar.tail = data[31];
 }
 
 
