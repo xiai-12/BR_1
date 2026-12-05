@@ -82,11 +82,6 @@ void StartVisionCmdTask(void *argument)
         if (vision_uart.line_rx_flag)
         {
             //SERIAL_printf("%s\r\n",vision_uart.cmd_line);
-
-            for (uint16_t i = 0; i < vision_uart.line_rx_len; i++)
-                SERIAL_printf("%02X ", vision_uart.cmd_line[i]);
-            SERIAL_printf("\r\n");
-
             Parse_vision_line(vision_uart.cmd_line,vision_uart.line_rx_len);
             vision_uart.line_rx_flag = 0;
         }
@@ -354,22 +349,19 @@ void Parse_vision_line(const uint8_t* cmd, uint16_t len)
                 float ryaw = (float)vision_lia_raw_pos.yaw   / pos_scale_rate;
 
                 float val[3];
-                //Radar_Filter( rx, ry, ryaw,val);
-                // Vision_cmd_structor.pos_x = val[0];
-                // Vision_cmd_structor.pos_y = val[1];
-                // Vision_cmd_structor.yaw   = val[2];
-                Vision_cmd_structor.pos_x = rx;
-                Vision_cmd_structor.pos_y = ry;
-                Vision_cmd_structor.yaw =  ryaw;
+                Radar_Filter( rx, ry, ryaw,val);
+                Vision_cmd_structor.pos_x = val[0];
+                Vision_cmd_structor.pos_y = val[1];
+                Vision_cmd_structor.yaw   = val[2];
                 //SERIAL_printf("pos:%f,%f,%f\r\n",Vision_cmd_structor.pos_x,Vision_cmd_structor.pos_y,Vision_cmd_structor.yaw);
             }
             else if (len == 32)
             {
                 Visual_Receice_tar(cmd);
-                Vision_cmd_structor.pos_x_tar   = (float)vision_lia_raw_tar.tar_x / pos_scale_rate;
-                Vision_cmd_structor.pos_y_tar   = (float)vision_lia_raw_tar.tar_y / pos_scale_rate;
-                Vision_cmd_structor.yaw_tar     = (float)vision_lia_raw_tar.tar_yaw   / pos_scale_rate;
-                SERIAL_printf("tar:%f,%f,%f\r\n",Vision_cmd_structor.pos_x_tar,Vision_cmd_structor.pos_y_tar,Vision_cmd_structor.yaw_tar);
+                Vision_cmd_structor.pos_x_tar   = (float)vision_lia_raw_tar.tar_x   / pos_scale_rate;
+                Vision_cmd_structor.pos_y_tar   = (float)vision_lia_raw_tar.tar_y   / pos_scale_rate;
+                Vision_cmd_structor.yaw_tar     = (float)vision_lia_raw_tar.tar_yaw / pos_scale_rate;
+                //SERIAL_printf("tar:%f,%f,%f\r\n",Vision_cmd_structor.pos_x_tar,Vision_cmd_structor.pos_y_tar,Vision_cmd_structor.yaw_tar);
             }
         }
         break;
@@ -408,7 +400,8 @@ void StartSerialTxTask(void *argument)
                         chassis_speed.v_x,chassis_speed.v_y);
                 break;
                 case MODE_2:
-                    SERIAL_printf("%f,%f,%f,%f,%f,%f,%f,%f\r\n",
+                    SERIAL_printf("%f,%f,%f,%f,%f,%f,%f,%f,%f,%f,%f\r\n",
+                            Chassis.GlobalPos.x,Chassis.GlobalPos.y,Chassis.GlobalPos.yaw,
                             m3508_data[Motor1_3508].speed_pid.Tar,m3508_data[Motor1_3508].speed_pid.Act,
                             m3508_data[Motor2_3508].speed_pid.Tar,m3508_data[Motor2_3508].speed_pid.Act,
                             m3508_data[Motor3_3508].speed_pid.Tar,m3508_data[Motor3_3508].speed_pid.Act,
@@ -428,25 +421,24 @@ void StartSerialTxTask(void *argument)
 
                 break;
                 case MODE_4:
-                    // SERIAL_printf("%f,%f,%f,%f,%f,%f\r\n",
-                    //     m3508_data[Motor1_3508_2].speed_pid.Tar,m3508_data[Motor1_3508_2].speed_pid.Act,m3508_data[Motor1_3508_2].speed_pid.Out,
-                    //     m3508_data2[Motor2_3508_2].speed_pid.Tar,m3508_data2[Motor2_3508_2].speed_pid.Act,m3508_data2[Motor2_3508_2].speed_pid.Out);
-                    if (Serial_cmd_structor.angle == 0)
-                    {
-                        SERIAL_printf("%f,%f,%f,%f\r\n",m3508_data[Motor1_3508].speed_pid.Tar,m3508_data[Motor1_3508].speed_pid.Act);
-                    }
-                    else if (Serial_cmd_structor.angle == 90)
-                    {
-                        SERIAL_printf("%f,%f,%f,%f\r\n",m3508_data[Motor2_3508].speed_pid.Tar,m3508_data[Motor2_3508].speed_pid.Act);
-                    }
-                    else if (Serial_cmd_structor.angle == 180)
-                    {
-                        SERIAL_printf("%f,%f,%f,%f\r\n",m3508_data[Motor3_3508].speed_pid.Tar,m3508_data[Motor3_3508].speed_pid.Act);
-                    }
-                    else if (Serial_cmd_structor.angle == 270)
-                    {
-                        SERIAL_printf("%f,%f,%f,%f\r\n",m3508_data[Motor4_3508].speed_pid.Tar,m3508_data[Motor4_3508].speed_pid.Act);
-                    }
+                   SERIAL_printf("%f,%f,%f,%f\r\n",m3508_data[Motor5_3508].turns,m3508_data[Motor6_3508].turns,m3508_data[Motor7_3508].turns,m3508_data[Motor8_3508].turns);
+
+                    // if (Serial_cmd_structor.angle == 0)
+                    // {
+                    //     SERIAL_printf("%f,%f,%f,%f\r\n",m3508_data[Motor1_3508].speed_pid.Tar,m3508_data[Motor1_3508].speed_pid.Act);
+                    // }
+                    // else if (Serial_cmd_structor.angle == 90)
+                    // {
+                    //     SERIAL_printf("%f,%f,%f,%f\r\n",m3508_data[Motor2_3508].speed_pid.Tar,m3508_data[Motor2_3508].speed_pid.Act);
+                    // }
+                    // else if (Serial_cmd_structor.angle == 180)
+                    // {
+                    //     SERIAL_printf("%f,%f,%f,%f\r\n",m3508_data[Motor3_3508].speed_pid.Tar,m3508_data[Motor3_3508].speed_pid.Act);
+                    // }
+                    // else if (Serial_cmd_structor.angle == 270)
+                    // {
+                    //     SERIAL_printf("%f,%f,%f,%f\r\n",m3508_data[Motor4_3508].speed_pid.Tar,m3508_data[Motor4_3508].speed_pid.Act);
+                    // }
                 break;
                 default:
                 break;

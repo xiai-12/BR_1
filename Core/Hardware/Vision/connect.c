@@ -29,7 +29,7 @@ void Visual_Receive(const uint8_t *data) {
     vision_lia_raw.tail = data[10];
 }
 
-// 14 byte
+//  雷达实际位置 16 byte
 void Visual_Receice_pos(const uint8_t *data)
 {
     vision_lia_raw_pos.header1 = data[0];
@@ -41,8 +41,17 @@ void Visual_Receice_pos(const uint8_t *data)
     vision_lia_raw_pos.tail = data[15];
 }
 
+// 视觉目标位置帧 32byte= 实际位置帧 + 目标位置帧
 void Visual_Receice_tar(const uint8_t *data)
 {
+    vision_lia_raw_pos.header1 = data[0];
+    vision_lia_raw_pos.type = data[1];
+    vision_lia_raw_pos.data_length = data[2];
+    vision_lia_raw_pos.pos_x = (int32_t)(data[3]<<24 | data[4]<<16 | data[5]<<8 | data[6]);
+    vision_lia_raw_pos.pos_y = (int32_t)(data[7]<<24 | data[8]<<16 | data[9]<<8 | data[10]);
+    vision_lia_raw_pos.yaw = (int32_t)(data[11]<<24 | data[12]<<16 | data[13]<<8 | data[14]);
+    vision_lia_raw_pos.tail = data[15];
+
     vision_lia_raw_tar.header1 = data[16];
     vision_lia_raw_tar.type = data[17];
     vision_lia_raw_tar.data_length = data[18];

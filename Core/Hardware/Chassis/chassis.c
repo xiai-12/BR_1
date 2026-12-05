@@ -115,12 +115,13 @@ void Chassis_Control(Chassis_Frame_t frame, Chassis_Mode_t mode, float x, float 
         /* 位置模式 */
         case Chassis_Position: {
             static uint8_t chassis_arrived = 0;
+                static float TOL_DIS = 0.001f; // 到位判定
 
             float ex = x - Chassis.GlobalPos.x;
             float ey = y - Chassis.GlobalPos.y;
             float d  = sqrtf(ex*ex + ey*ey);
 
-            if (d < 0.001f)
+            if (d < TOL_DIS)
             {
                 if (!chassis_arrived)
                 {
@@ -134,11 +135,11 @@ void Chassis_Control(Chassis_Frame_t frame, Chassis_Mode_t mode, float x, float 
             }
             else
             {
-                if (d > 0.010f) chassis_arrived = 0;
+                if (d > TOL_DIS) chassis_arrived = 0;
 
                 Total_trace.pos_target = d;
                 Total_trace.pos_act    = 0.0f;
-                Trace_Update(&Total_trace, 0.005f);
+                Trace_Update_fix(&Total_trace, 0.005f);
 
                 // chassis_pos.Tar = 0.0f;
                 // chassis_pos.Act = -1.0f * d;

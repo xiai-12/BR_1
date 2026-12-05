@@ -6,8 +6,8 @@
 #include <string.h>
 
 // 底盘+升降
-M3508_t m3508_data[8];
-M3508_t m3508_data2[8];
+M3508_t m3508_data[8];// hfdcan1接m3508
+M3508_t m3508_data2[8];// hfdcan2接m3508
 
 // m3508 发送头
 FDCAN_TxHeaderTypeDef m3508_tx_header_1,m3508_tx_header_2;
@@ -68,16 +68,16 @@ HAL_StatusTypeDef M3508_Init(void)
     PID_Init(&m3508_data[Motor2_3508].speed_pid,8.0f,0.25f,6.0f,15000,-15000,&speed_im);
     PID_Init(&m3508_data[Motor3_3508].speed_pid,10.0f,0.3f,8.0f,15000,-15000,&speed_im);
     PID_Init(&m3508_data[Motor4_3508].speed_pid,10.0f,0.3f,8.0f,15000,-15000,&speed_im);
+
+    PID_Init(&m3508_data[Motor5_3508].speed_pid,18.0f,0.25f,2.0f,15000,-15000,&speed_im);
+    PID_Init(&m3508_data[Motor6_3508].speed_pid,18.0f,0.25f,2.0f,15000,-15000,&speed_im);
+    PID_Init(&m3508_data[Motor7_3508].speed_pid,18.0f,0.25f,2.0f,15000,-15000,&speed_im);
+    PID_Init(&m3508_data[Motor8_3508].speed_pid,18.0f,0.25f,2.0f,15000,-15000,&speed_im);
+
     PID_Init(&m3508_data2[Motor5_3508_2].speed_pid,14.0f,0.25f,2.0f,8000,-8000,&speed_im);
     PID_Init(&m3508_data2[Motor6_3508_2].speed_pid,14.0f,0.25f,2.0f,8000,-8000,&speed_im);
     PID_Init(&m3508_data2[Motor7_3508_2].speed_pid,14.0f,0.25f,2.0f,8000,-8000,&speed_im);
     PID_Init(&m3508_data2[Motor8_3508_2].speed_pid,14.0f,0.25f,2.0f,8000,-8000,&speed_im);
-
-    // hfdcan1 上 5~8 号（MODE_5 升降用），之前漏了初始化，PID 全 0 会导致输出恒 0
-    PID_Init(&m3508_data[Motor5_3508].speed_pid,24.0f,0.25f,2.0f,15000,-15000,&speed_im);
-    PID_Init(&m3508_data[Motor6_3508].speed_pid,24.0f,0.25f,2.0f,15000,-15000,&speed_im);
-    PID_Init(&m3508_data[Motor7_3508].speed_pid,24.0f,0.25f,2.0f,15000,-15000,&speed_im);
-    PID_Init(&m3508_data[Motor8_3508].speed_pid,24.0f,0.25f,2.0f,15000,-15000,&speed_im);
     return HAL_OK;
 }
 
