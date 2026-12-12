@@ -421,12 +421,12 @@ void StartSerialTxTask(void *argument)
     {
         // 遥控器数据
         //SERIAL_printf("%f,%f,%f,%f,%f,%f\r\n",nrf_chassis_cmd.vx,nrf_chassis_cmd.vy,nrf_chassis_cmd.w,chassis_speed.v_x,chassis_speed.v_y,chassis_speed.w);
-        //SERIAL_printf("%f,%f,%f,%f\r\n",m3508_data[Motor1_3508].turns,m3508_data[Motor2_3508].turns,m3508_data[Motor3_3508].turns,m3508_data[Motor4_3508].turns);
-        //SERIAL_printf("%f,%f,%f\r\n",Chassis.GlobalPos.x,Chassis.GlobalPos.y,Chassis.GlobalPos.yaw);
+
+        // 视觉数据
         //SERIAL_printf("%f,%f,%f\r\n",Vision_cmd_structor.pos_x,Vision_cmd_structor.pos_y,Vision_cmd_structor.yaw);
-        //SERIAL_printf("%f,%f,%f,%f,%f\r\n",Pos_x_trace.pos_target,Pos_y_trace.pos_target,Chassis.targetPos.yaw,m3508_data[Motor1_3508].speed_pid.Tar,m3508_data[Motor2_3508].speed_pid.Tar);
-        //SERIAL_printf("%f,%f,%f,%f\r\n",m3508_data2[Motor1_3508_2].turns,m3508_data2[Motor1_3508_2].angle,m3508_data2[Motor2_3508_2].turns,m3508_data2[Motor2_3508_2].angle);
-        SERIAL_printf("%f,%f,%f,%f,%f\r\n",Locator_cmd_structor.x_total_count,Locator_cmd_structor.x_turns,Locator_cmd_structor.y_total_count,Locator_cmd_structor.y_turns,Locator_cmd_structor.yaw);
+
+        // 码盘数据
+        //SERIAL_printf("%f,%f,%f,%f,%f\r\n",Locator_cmd_structor.x_total_count,Locator_cmd_structor.x_turns,Locator_cmd_structor.y_total_count,Locator_cmd_structor.y_turns,Locator_cmd_structor.yaw);
 
         // SERIAL_printf("%f,%f,%f,%f,%f,%f,%f,%f\r\n",m3508_data2[Motor5_3508_2].turns,m3508_data2[Motor6_3508_2].turns,m3508_data2[Motor7_3508_2].turns,m3508_data2[Motor8_3508_2].turns,
         //     m3508_data2[Motor5_3508_2].speed_pid.Out,m3508_data2[Motor6_3508_2].speed_pid.Out,m3508_data2[Motor7_3508_2].speed_pid.Out,m3508_data2[Motor8_3508_2].speed_pid.Out);
@@ -449,16 +449,12 @@ void StartSerialTxTask(void *argument)
                     //SERIAL_printf("%f,%f,%f,%f,%f,%f,%f,%f\r\n", Chassis.GlobalPos.x,Chassis.GlobalPos.y,Chassis.GlobalPos.yaw,Total_trace.pos_target,Chassis.targetVel.v_x,Chassis.targetVel.v_y,m3508_data[Motor1_3508].speed_pid.Tar,m3508_data[Motor1_3508].speed_pid.Act);
                     break;
                 case MODE_3:
-                    // SERIAL_printf("%f,%f,%f,%f,%f,%f,%f,%f\r\n",m3508_data[Motor1_3508].speed_pid.Tar,m3508_data[Motor1_3508].speed_pid.Act,
-                    //     m3508_data[Motor2_3508].speed_pid.Tar,m3508_data[Motor2_3508].speed_pid.Act,
-                    //     m3508_data[Motor3_3508].speed_pid.Tar,m3508_data[Motor3_3508].speed_pid.Act,
-                    //     m3508_data[Motor4_3508].speed_pid.Tar,m3508_data[Motor4_3508].speed_pid.Act);
 
-                    // SERIAL_printf("%f,%f,%f,%f,%f,%f,%f,%f\r\n",
-                    //         m3508_data[Motor1_3508].speed_pid.Tar,m3508_data[Motor1_3508].speed_pid.Act,
-                    //         m3508_data[Motor2_3508].speed_pid.Tar,m3508_data[Motor2_3508].speed_pid.Act,
-                    //         m3508_data[Motor3_3508].speed_pid.Tar,m3508_data[Motor3_3508].speed_pid.Act,
-                    //         m3508_data[Motor4_3508].speed_pid.Tar,m3508_data[Motor4_3508].speed_pid.Act);
+                    SERIAL_printf("%f,%f,%f,%f,%f,%f,%f,%f\r\n",
+                            m3508_data[Motor1_3508].speed_pid.Tar,m3508_data[Motor1_3508].speed_pid.Act,
+                            m3508_data[Motor2_3508].speed_pid.Tar,m3508_data[Motor2_3508].speed_pid.Act,
+                            m3508_data[Motor3_3508].speed_pid.Tar,m3508_data[Motor3_3508].speed_pid.Act,
+                            m3508_data[Motor4_3508].speed_pid.Tar,m3508_data[Motor4_3508].speed_pid.Act);
 
                 break;
                 case MODE_4:
@@ -485,7 +481,7 @@ void StartSerialTxTask(void *argument)
                 break;
             }
         }
-        osDelay(150);
+        osDelay(100);
     }
     /* USER CODE END StartSerialTXTask */
 }

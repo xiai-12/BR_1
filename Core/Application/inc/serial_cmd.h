@@ -91,7 +91,7 @@ typedef struct Encoder_imu_Structor
 // pid结构体可外部引用
 extern Serial_CMD Serial_cmd_structor;
 extern Vision_CMD Vision_cmd_structor;
-extern Locator_CMD Encoder_imu_cmd_structor;
+extern Locator_CMD Locator_cmd_structor;
 
 void Parse_serial_line(char *cmd);
 void Parse_vision_line(const uint8_t* cmd, uint16_t len);
