@@ -2,28 +2,6 @@
 #include "serial_cmd.h"
 
 int16_t amp_zero[8] = {0};
-int16_t amp[8] = {0};
-
-static int16_t limit_constrain_(int32_t res)
-{
-    return (int16_t)(res>15000?15000:(res<-15000?-15000:res));
-}
-
-static float wrap_pi(float a)
-{
-    while (a >  (float)M_PI) a -= 2.0f * (float)M_PI;
-    while (a < -(float)M_PI) a += 2.0f * (float)M_PI;
-    return a;
-}
-
-Trace motor1_trace={
-    .vmax = 0.08f,  //  最大速度，单位 m/s
-    .acc = 0.08f    //  加速度，单位 m/s
-};
-Trace motor2_trace={
-    .vmax = 0.08f,  //  最大速度，单位 m/s
-    .acc = 0.08f    //  加速度，单位 m/s
-};
 
 void StartMotorCtlTask(void *argument)
 {
@@ -32,7 +10,7 @@ void StartMotorCtlTask(void *argument)
     const TickType_t xPeriod = pdMS_TO_TICKS(5);
 
     WS2812_Init();
-    WS2812_SetLED(0,10,80,20);
+    WS2812_SetLED(0,20,100,100);
 
     M3508_Init();
     Chassis_Init();
@@ -40,8 +18,11 @@ void StartMotorCtlTask(void *argument)
     bsp_can_init();
     RobStride_CAN_Init();
 
+    HAL_GPIO_WritePin(POWER_EN_GPIO_Port,POWER_EN_Pin,GPIO_PIN_SET);
+
     static uint8_t stop_flag = 0;
     static uint16_t btn_last = 0;
+    static uint8_t last_mode = 0xFF;
 
     /* Infinite loop */
     for(;;)
@@ -60,137 +41,43 @@ void StartMotorCtlTask(void *argument)
         //if ((Serial_cmd_structor.debug_mode == DEBUG_FALSE || nrf_chassis_cmd.keys == 4) && !stop_flag)
         if (Serial_cmd_structor.debug_mode == DEBUG_FALSE)
         {
+            if (last_mode != Serial_cmd_structor.motor_mode)
+            {
+                last_mode = Serial_cmd_structor.motor_mode;
+                Chassis_ModeReset();
+            }
+
             switch (Serial_cmd_structor.motor_mode)
             {
                 case MODE_NONE:
                     break;
                 case MODE_1:
                 {
-                    // 编码器正解算
-                    // turns -> rad   *2*M_PI/Reduce_ration = 0.3272f
-                    static Chassis_WheelType_t m3508_pos_act;
-
-                    m3508_pos_act.LB = m3508_data[Motor1_3508].turns * 0.3272f;
-                    m3508_pos_act.LF = m3508_data[Motor4_3508].turns * 0.3272f;
-                    m3508_pos_act.RF = m3508_data[Motor3_3508].turns * 0.3272f;
-                    m3508_pos_act.RB = m3508_data[Motor2_3508].turns * 0.3272f;
-                    Chassis_Velocity_t chassis_position = Chassis_FK_Wheel2Body(&m3508_pos_act);// 正解算得到的值单位是 m
-
-                    chassis_wheel_type.LB  =m3508_data[Motor1_3508].speed_pid.Act / RAD_S_TO_RPM / Reduce_ration;
-                    chassis_wheel_type.RB  =m3508_data[Motor4_3508].speed_pid.Act / RAD_S_TO_RPM / Reduce_ration;
-                    chassis_wheel_type.RF  =m3508_data[Motor3_3508].speed_pid.Act / RAD_S_TO_RPM / Reduce_ration;
-                    chassis_wheel_type.LF  =m3508_data[Motor2_3508].speed_pid.Act / RAD_S_TO_RPM / Reduce_ration;
-
-                    chassis_speed = Chassis_FK_Wheel2Body(&chassis_wheel_type);
-
-                    Chassis.GlobalPos.x= chassis_position.v_x;
-                    Chassis.GlobalPos.y = chassis_position.v_y;
-                    Chassis.GlobalPos.yaw = chassis_position.w;
-
-                    float pos_x   = Serial_cmd_structor.x;
-                    float pos_y   = Serial_cmd_structor.y;
-                    float pos_w = Serial_cmd_structor.w;
-
-                    Chassis_Control(Chassis_Global, Chassis_Position, pos_x, pos_y, pos_w, 0.0f);
-
-                    amp[0] =  limit_constrain_(M3508_speed_ctl(&m3508_data[Motor1_3508],Chassis.targetWheel.LB * RAD_S_TO_RPM ));
-                    amp[1] =  limit_constrain_(M3508_speed_ctl(&m3508_data[Motor2_3508],Chassis.targetWheel.RB * RAD_S_TO_RPM ));
-                    amp[2] =  limit_constrain_(M3508_speed_ctl(&m3508_data[Motor3_3508],Chassis.targetWheel.RF * RAD_S_TO_RPM ));
-                    amp[3] =  limit_constrain_(M3508_speed_ctl(&m3508_data[Motor4_3508],Chassis.targetWheel.LF * RAD_S_TO_RPM ));
-                    M3508_SendData(&hfdcan1,&m3508_tx_header_1,amp);
-
+                    Chassis_PosLoop(Serial_cmd_structor.x, Serial_cmd_structor.y, Serial_cmd_structor.w);
                     break;
                 }
                 case MODE_2:
-                {
-                    static uint8_t lidia_cal_count = 0,first_flag =0;
-                    static Chassis_WheelType_t wheel_last,wheel_now,wheel_delta;
-                    static float  px = 0.0f, py = 0.0f, pyaw = 0.0f,tgt_x, tgt_y,tgt_w,tgt_yaw;
-                    static float pos_x_err = 0.0f ,pos_y_err = 0.0f;
-
-                    //turns -> rad   *2*M_PI/Reduce_ration = 0.3272f
-                    wheel_now.LB = m3508_data[Motor1_3508].turns * 0.3272f;
-                    wheel_now.RB = m3508_data[Motor2_3508].turns * 0.3272f;
-                    wheel_now.RF = m3508_data[Motor3_3508].turns * 0.3272f;
-                    wheel_now.LF = m3508_data[Motor4_3508].turns * 0.3272f;
-
-                    if (!first_flag)
+                    if (Vision_cmd_structor.new_tar)
                     {
-                        first_flag  = 1;
-                        wheel_last = wheel_now;
-
-                        pyaw = wrap_pi(Vision_cmd_structor.yaw - LOCATER_LIDAR_YAW_OFFSET);
-
-                        float off_x = LOCATER_LIDAR_OFFSET_X_M * cosf(pyaw) - LOCATER_LIDAR_OFFSET_Y_M * sinf(pyaw);
-                        float off_y = LOCATER_LIDAR_OFFSET_X_M * sinf(pyaw) + LOCATER_LIDAR_OFFSET_Y_M * cosf(pyaw);
-                        px =  Vision_cmd_structor.pos_x - off_x;
-                        py =  Vision_cmd_structor.pos_y - off_y;
+                        Chassis_LidarPosLoop(Vision_cmd_structor.pos_x_tar,Vision_cmd_structor.pos_y_tar,0.0f,Vision_cmd_structor.yaw_tar);
+                        Vision_cmd_structor.new_tar = 0;
+                        Serial_cmd_structor.x = Vision_cmd_structor.pos_x_tar;
+                        Serial_cmd_structor.y = Vision_cmd_structor.pos_y_tar;
+                        Serial_cmd_structor.yaw = Vision_cmd_structor.yaw_tar;
+                        Serial_cmd_structor.w = 0.0f;
                     }
                     else
                     {
-                        wheel_delta.LB = wheel_now.LB - wheel_last.LB;
-                        wheel_delta.LF = wheel_now.LF - wheel_last.LF;
-                        wheel_delta.RF = wheel_now.RF - wheel_last.RF;
-                        wheel_delta.RB = wheel_now.RB - wheel_last.RB;
-
-                        wheel_last = wheel_now;
-                        Chassis_Velocity_t chassis_pos_delta = Chassis_FK_Wheel2Body(&wheel_delta);// 正解算得到的值单位是 m
-
-                        pyaw = wrap_pi(pyaw + chassis_pos_delta.w);
-                        float c = cosf(pyaw), s = sinf(pyaw);
-                        px += chassis_pos_delta.v_x * c - chassis_pos_delta.v_y * s;
-                        py += chassis_pos_delta.v_x * s + chassis_pos_delta.v_y * c;
-
-                        if (++lidia_cal_count >= 20)
-                        {
-                            lidia_cal_count = 0;
-                            float off_x = LOCATER_LIDAR_OFFSET_X_M * cosf(pyaw) - LOCATER_LIDAR_OFFSET_Y_M * sinf(pyaw);
-                            float off_y = LOCATER_LIDAR_OFFSET_X_M * sinf(pyaw) + LOCATER_LIDAR_OFFSET_Y_M * cosf(pyaw);
-                            px  += 0.8f * ((Vision_cmd_structor.pos_x - off_x ) - px);
-                            py  += 0.8f * ((Vision_cmd_structor.pos_y - off_y ) - py);
-                            pyaw  = wrap_pi(pyaw + 0.8f * wrap_pi(Vision_cmd_structor.yaw - LOCATER_LIDAR_YAW_OFFSET - pyaw));
-                            //SERIAL_printf("%.3f,%.3f,%.3f,%.3f,%.3f\r\n",tgt_x, tgt_y,Chassis.targetVel.v_x,Chassis.targetVel.v_y,Chassis.targetVel.w);
-                            //SERIAL_printf("%d,%d,%d,%d\r\n",amp[0],amp[1],amp[2],amp[3]);
-                        }
+                        Chassis_LidarPosLoop(Serial_cmd_structor.x, Serial_cmd_structor.y,Serial_cmd_structor.w, Serial_cmd_structor.yaw);
                     }
-
-                    Chassis.GlobalPos.x= px;
-                    Chassis.GlobalPos.y = py;
-                    Chassis.GlobalPos.yaw = pyaw;
-
-                    tgt_x = Serial_cmd_structor.x + pos_x_err;
-                    tgt_y = Serial_cmd_structor.y + pos_y_err;
-                    tgt_w = Serial_cmd_structor.w;
-                    tgt_yaw = Serial_cmd_structor.yaw;
-
-                    // tgt_x = Vision_cmd_structor.pos_x_tar;
-                    // tgt_y = Vision_cmd_structor.pos_y_tar;
-                    // tgt_yaw = Vision_cmd_structor.yaw_tar;
-
-                    Chassis.targetPos.yaw = tgt_yaw;
-                    Chassis_Control(Chassis_Global, Chassis_Position, tgt_x, tgt_y, tgt_w, pyaw);
-
-                    amp[0] = M3508_speed_ctl(&m3508_data[Motor1_3508],Chassis.targetWheel.LB * RAD_S_TO_RPM );
-                    amp[1] = M3508_speed_ctl(&m3508_data[Motor2_3508],Chassis.targetWheel.RB * RAD_S_TO_RPM );
-                    amp[2] = M3508_speed_ctl(&m3508_data[Motor3_3508],Chassis.targetWheel.RF * RAD_S_TO_RPM );
-                    amp[3] = M3508_speed_ctl(&m3508_data[Motor4_3508],Chassis.targetWheel.LF * RAD_S_TO_RPM );
-                    M3508_SendData(&hfdcan1,&m3508_tx_header_1,amp);
                     break;
-                }
 
                 case MODE_3:
                 {
-                    static float vx_3,vy_3,w_3;
-                    amp[0] = amp[1] =amp[2] =amp[3] =0;
-                    vx_3 = (nrf_chassis_cmd.link != 0) ? nrf_chassis_cmd.vx : Serial_cmd_structor.x;
-                    vy_3 = (nrf_chassis_cmd.link != 0) ? nrf_chassis_cmd.vy : Serial_cmd_structor.y;
-                    w_3  = (nrf_chassis_cmd.link != 0) ? nrf_chassis_cmd.w : Serial_cmd_structor.w;
-                    Chassis_Control(Chassis_Body,Chassis_Speed,vx_3,vy_3,w_3,0);
-                    amp[0] =  M3508_speed_ctl(&m3508_data[Motor1_3508],Chassis.targetWheel.LB * RAD_S_TO_RPM);
-                    amp[1] =  M3508_speed_ctl(&m3508_data[Motor2_3508],Chassis.targetWheel.RB * RAD_S_TO_RPM);
-                    amp[2] =  M3508_speed_ctl(&m3508_data[Motor3_3508],Chassis.targetWheel.RF * RAD_S_TO_RPM);
-                    amp[3] =  M3508_speed_ctl(&m3508_data[Motor4_3508],Chassis.targetWheel.LF * RAD_S_TO_RPM);
-                    M3508_SendData(&hfdcan1,&m3508_tx_header_1,amp);
+                    float vx = (nrf_chassis_cmd.link != 0) ? nrf_chassis_cmd.vx : Serial_cmd_structor.x;
+                    float vy = (nrf_chassis_cmd.link != 0) ? nrf_chassis_cmd.vy : Serial_cmd_structor.y;
+                    float w  = (nrf_chassis_cmd.link != 0) ? nrf_chassis_cmd.w  : Serial_cmd_structor.w;
+                    Chassis_VelLoop(vx, vy, w);
                     break;
                 }
 

@@ -42,12 +42,6 @@
 */
 
 #include "Robstride/Robstride.h"
-
-
-
-/* Includes ------------------------------------------------------------------*/
-#include "Robstride.h"
-
 /* Private define ------------------------------------------------------------*/
 #define P_MIN (-12.57f)
 #define P_MAX 12.57f
@@ -61,7 +55,7 @@
 #define T_MAX 6.0f
 
 /* Private variables ---------------------------------------------------------*/
-RobStride_Motor EL05_1;
+RobStride_Motor EL05_1,EL05_2,EL05_3,EL05_4;
 
 /* Private type --------------------------------------------------------------*/
 /* Private function declarations ---------------------------------------------*/
@@ -70,7 +64,7 @@ int rs_float_to_uint(float x, float x_min, float x_max, int bits);
 float Byte_to_float(const uint8_t* byteData);
 
 /* function prototypes -------------------------------------------------------*/
-#define Robostride_hcan hfdcan2
+#define Robostride_hcan hfdcan1
 
 
 /* Private variables ---------------------------------------------------------*/
@@ -84,8 +78,7 @@ static uint8_t s_can_bus_ready = 0;     /* CAN 总线已启动标志，可重入
  *         4) Start + 打开 RX FIFO0 新消息中断
  * @retval HAL_OK / HAL_ERROR
  */
-HAL_StatusTypeDef
-RobStride_CAN_Init(void)
+HAL_StatusTypeDef RobStride_CAN_Init(void)
 {
     if (s_can_bus_ready) return HAL_OK;
 
@@ -117,10 +110,9 @@ RobStride_CAN_Init(void)
     if (HAL_FDCAN_Start(&Robostride_hcan) != HAL_OK) {
         return HAL_ERROR;
     }
-    if (HAL_FDCAN_ActivateNotification(&Robostride_hcan,
-                                       FDCAN_IT_RX_FIFO0_NEW_MESSAGE, 0) != HAL_OK) {
+    if (HAL_FDCAN_ActivateNotification(&Robostride_hcan,FDCAN_IT_RX_FIFO0_NEW_MESSAGE, 0) != HAL_OK) {
         return HAL_ERROR;
-                                       }
+    }
 
     s_can_bus_ready = 1;
     return HAL_OK;

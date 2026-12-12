@@ -4,13 +4,15 @@
 Serial_CMD Serial_cmd_structor={
     .motor_mode = MODE_NONE,
     .debug_mode = DEBUG_TRUE,
+    .x = 0.0f,.y = 0.0f,.w = 0.0f,.yaw = 0.0f
 };
-Vision_CMD Vision_cmd_structor;
-
+Vision_CMD  Vision_cmd_structor;
+Locator_CMD Locator_cmd_structor;
 
 // 函数声明
 static float Parse_float(char *cmd,uint8_t index); // 串口浮点数解析函数，index为浮点数第一位的索引
 static void Radar_Filter(float rx, float ry, float ryaw,float* val);
+static void Parse_location_line(const uint8_t* cmd,uint16_t len);
 
 /////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 // 雷达数据滤波
@@ -40,7 +42,7 @@ static void Radar_Filter(float rx, float ry, float ryaw,float* val)
     float yaw_err = ryaw - last_yaw;
     if (yaw_err > M_PI)   yaw_err -= 2.0f * (float)M_PI;
     else if (yaw_err < -M_PI) yaw_err += 2.0f *(float) M_PI;
-    val[2] = last_yaw + Filter_alpha * yaw_err;
+    val[2] = last_yaw + 0.99f * yaw_err;
     // 滑动窗口滤波
     // val[0] = MAF_Filter(&x_mat,rx);
     // val[1] = MAF_Filter(&y_mat,ry);
@@ -54,6 +56,7 @@ void StartSerialCmdTask(void *argument)
 {
     /* USER CODE BEGIN StartVisionCmdTask */
     Uart_rx_init(&serial_uart,&huart1,64);
+    Uart_rx_init(&locator_uart,&huart10,64);
     /* Infinite loop */
     for(;;)
     {
@@ -62,7 +65,14 @@ void StartSerialCmdTask(void *argument)
             Parse_serial_line((char *)serial_uart.cmd_line);
             serial_uart.line_rx_flag = 0;
         }
-        osDelay(5);
+
+        if (locator_uart.line_rx_flag)
+        {
+            Parse_location_line(locator_uart.cmd_line,locator_uart.line_rx_len);
+            locator_uart.line_rx_flag = 0;
+        }
+
+        osDelay(10);
     }
 
     /* USER CODE END StartVisionCmdTask */
@@ -85,7 +95,7 @@ void StartVisionCmdTask(void *argument)
             Parse_vision_line(vision_uart.cmd_line,vision_uart.line_rx_len);
             vision_uart.line_rx_flag = 0;
         }
-        osDelay(5);
+        osDelay(10);
     }
 
     /* USER CODE END StartVisionCmdTask */
@@ -101,6 +111,10 @@ void HAL_UARTEx_RxEventCallback(UART_HandleTypeDef *huart, uint16_t Size)
     if (huart == &huart7)
     {
         Uart_callback_func(&vision_uart,Size);
+    }
+    if (huart == &huart10)
+    {
+        Uart_callback_func(&locator_uart,Size);
     }
 }
 
@@ -154,9 +168,9 @@ void Parse_serial_line(char *cmd)
             {
                 Serial_cmd_structor.speed_tar = 0;
                 Serial_cmd_structor.location_tar = 0;
-                Serial_cmd_structor.x = 0;
-                Serial_cmd_structor.y = 0;
-                Serial_cmd_structor.w = 0;
+                // Serial_cmd_structor.x = 0;
+                // Serial_cmd_structor.y = 0;
+                // Serial_cmd_structor.w = 0;
             }
             Serial_cmd_structor.motor_mode = mode;
             SERIAL_printf("mode:%d\r\n",Serial_cmd_structor.motor_mode);
@@ -303,9 +317,9 @@ void Parse_serial_line(char *cmd)
                 }
             }
 
-            PID_ModifyParams(&m3508_data[Motor2_3508].speed_pid,pid_ptr->kp,pid_ptr->ki,pid_ptr->kd);
-            PID_ModifyParams(&m3508_data[Motor3_3508].speed_pid,pid_ptr->kp,pid_ptr->ki,pid_ptr->kd);
-            PID_ModifyParams(&m3508_data[Motor4_3508].speed_pid,pid_ptr->kp,pid_ptr->ki,pid_ptr->kd);
+            // PID_ModifyParams(&m3508_data[Motor2_3508].speed_pid,pid_ptr->kp,pid_ptr->ki,pid_ptr->kd);
+            // PID_ModifyParams(&m3508_data[Motor3_3508].speed_pid,pid_ptr->kp,pid_ptr->ki,pid_ptr->kd);
+            // PID_ModifyParams(&m3508_data[Motor4_3508].speed_pid,pid_ptr->kp,pid_ptr->ki,pid_ptr->kd);
 
             SERIAL_printf("kp:%3f ki:%3f kd:%3f kt:%3f\r\n",pid_ptr->kp,pid_ptr->ki,pid_ptr->kd,Serial_cmd_structor.kt);
         }
@@ -361,12 +375,37 @@ void Parse_vision_line(const uint8_t* cmd, uint16_t len)
                 Vision_cmd_structor.pos_x_tar   = (float)vision_lia_raw_tar.tar_x   / pos_scale_rate;
                 Vision_cmd_structor.pos_y_tar   = (float)vision_lia_raw_tar.tar_y   / pos_scale_rate;
                 Vision_cmd_structor.yaw_tar     = (float)vision_lia_raw_tar.tar_yaw / pos_scale_rate;
+                Vision_cmd_structor.new_tar = 1;
                 //SERIAL_printf("tar:%f,%f,%f\r\n",Vision_cmd_structor.pos_x_tar,Vision_cmd_structor.pos_y_tar,Vision_cmd_structor.yaw_tar);
             }
         }
         break;
     default:
         break;
+    }
+}
+
+//码盘串口解析函数
+void Parse_location_line(const uint8_t* cmd,uint16_t len)
+{
+    uint8_t rx_buf[12];
+    float rx_data[3];
+    if (cmd[0] == '[' && cmd[1] == '3' )
+    {
+        for (uint8_t i = 0; i < 12; i++)
+        {
+            rx_buf[i] = cmd[i+2];
+        }
+        memcpy(rx_data,rx_buf,sizeof(rx_buf));
+        Locator_cmd_structor.x_total_count = rx_data[0];
+        Locator_cmd_structor.y_total_count = rx_data[1];
+        Locator_cmd_structor.yaw = rx_data[2];
+        
+        Locator_cmd_structor.x_turns = (float)Locator_cmd_structor.x_total_count / LOCATER_ENCODER_PPR;
+        Locator_cmd_structor.y_turns = (float)Locator_cmd_structor.y_total_count / LOCATER_ENCODER_PPR;
+
+        Locator_cmd_structor.x_distance = (float)Locator_cmd_structor.x_total_count * LOCATER_ENCODER_SCALE_P_M;
+        Locator_cmd_structor.y_distance = (float)Locator_cmd_structor.y_total_count * LOCATER_ENCODER_SCALE_Q_M;
     }
 }
 
@@ -380,17 +419,17 @@ void StartSerialTxTask(void *argument)
     /* Infinite loop */
     for(;;)
     {
+        // 遥控器数据
         //SERIAL_printf("%f,%f,%f,%f,%f,%f\r\n",nrf_chassis_cmd.vx,nrf_chassis_cmd.vy,nrf_chassis_cmd.w,chassis_speed.v_x,chassis_speed.v_y,chassis_speed.w);
         //SERIAL_printf("%f,%f,%f,%f\r\n",m3508_data[Motor1_3508].turns,m3508_data[Motor2_3508].turns,m3508_data[Motor3_3508].turns,m3508_data[Motor4_3508].turns);
         //SERIAL_printf("%f,%f,%f\r\n",Chassis.GlobalPos.x,Chassis.GlobalPos.y,Chassis.GlobalPos.yaw);
-         //SERIAL_printf("%f,%f,%f,%f,%f,%f,%f,%f\r\n",Chassis.GlobalPos.x,Chassis.GlobalPos.y,Chassis.GlobalPos.yaw,
-        //     Vision_cmd_structor.pos_x,Vision_cmd_structor.pos_y,Vision_cmd_structor.yaw,Total_trace.vref,Total_trace.pos_target);
+        //SERIAL_printf("%f,%f,%f\r\n",Vision_cmd_structor.pos_x,Vision_cmd_structor.pos_y,Vision_cmd_structor.yaw);
         //SERIAL_printf("%f,%f,%f,%f,%f\r\n",Pos_x_trace.pos_target,Pos_y_trace.pos_target,Chassis.targetPos.yaw,m3508_data[Motor1_3508].speed_pid.Tar,m3508_data[Motor2_3508].speed_pid.Tar);
         //SERIAL_printf("%f,%f,%f,%f\r\n",m3508_data2[Motor1_3508_2].turns,m3508_data2[Motor1_3508_2].angle,m3508_data2[Motor2_3508_2].turns,m3508_data2[Motor2_3508_2].angle);
+        SERIAL_printf("%f,%f,%f,%f,%f\r\n",Locator_cmd_structor.x_total_count,Locator_cmd_structor.x_turns,Locator_cmd_structor.y_total_count,Locator_cmd_structor.y_turns,Locator_cmd_structor.yaw);
 
         // SERIAL_printf("%f,%f,%f,%f,%f,%f,%f,%f\r\n",m3508_data2[Motor5_3508_2].turns,m3508_data2[Motor6_3508_2].turns,m3508_data2[Motor7_3508_2].turns,m3508_data2[Motor8_3508_2].turns,
         //     m3508_data2[Motor5_3508_2].speed_pid.Out,m3508_data2[Motor6_3508_2].speed_pid.Out,m3508_data2[Motor7_3508_2].speed_pid.Out,m3508_data2[Motor8_3508_2].speed_pid.Out);
-
         if (Serial_cmd_structor.debug_mode == DEBUG_FALSE)
         {
             switch (Serial_cmd_structor.motor_mode)
@@ -406,6 +445,8 @@ void StartSerialTxTask(void *argument)
                             m3508_data[Motor2_3508].speed_pid.Tar,m3508_data[Motor2_3508].speed_pid.Act,
                             m3508_data[Motor3_3508].speed_pid.Tar,m3508_data[Motor3_3508].speed_pid.Act,
                             m3508_data[Motor4_3508].speed_pid.Tar,m3508_data[Motor4_3508].speed_pid.Act);
+
+                    //SERIAL_printf("%f,%f,%f,%f,%f,%f,%f,%f\r\n", Chassis.GlobalPos.x,Chassis.GlobalPos.y,Chassis.GlobalPos.yaw,Total_trace.pos_target,Chassis.targetVel.v_x,Chassis.targetVel.v_y,m3508_data[Motor1_3508].speed_pid.Tar,m3508_data[Motor1_3508].speed_pid.Act);
                     break;
                 case MODE_3:
                     // SERIAL_printf("%f,%f,%f,%f,%f,%f,%f,%f\r\n",m3508_data[Motor1_3508].speed_pid.Tar,m3508_data[Motor1_3508].speed_pid.Act,
@@ -421,7 +462,7 @@ void StartSerialTxTask(void *argument)
 
                 break;
                 case MODE_4:
-                   SERIAL_printf("%f,%f,%f,%f\r\n",m3508_data[Motor5_3508].turns,m3508_data[Motor6_3508].turns,m3508_data[Motor7_3508].turns,m3508_data[Motor8_3508].turns);
+                   SERIAL_printf("%f,%f,%f,%f\r\n",m3508_data[Motor1_3508].turns,m3508_data[Motor2_3508].turns,m3508_data[Motor3_3508].turns,m3508_data[Motor4_3508].turns);
 
                     // if (Serial_cmd_structor.angle == 0)
                     // {
@@ -444,7 +485,7 @@ void StartSerialTxTask(void *argument)
                 break;
             }
         }
-        osDelay(80);
+        osDelay(150);
     }
     /* USER CODE END StartSerialTXTask */
 }
@@ -460,5 +501,9 @@ void HAL_UART_ErrorCallback(UART_HandleTypeDef *huart)
     else if (huart->Instance == UART7)
     {
         Uart_error_callback(&vision_uart);
+    }
+    else if (huart->Instance == USART10)
+    {
+        Uart_error_callback(&locator_uart);
     }
 }

@@ -90,7 +90,7 @@ void Chassis_Init(void) {
     Chassis.targetVel.w = 0.0f;
 
     PID_Init(&chassis_pos,1.2f,0.0f,0.0f,1.0f,-1.0f,&chassis_pos_im);
-    PID_Init(&chassis_pos_yaw,0.6f,0.0f,0.0f,3.0f,-3.0f,&pid_im_none);
+    PID_Init(&chassis_pos_yaw,1.2f,0.0f,1.0f,1.0f,-1.0f,&pid_im_none);
 }
 
 /**
@@ -115,7 +115,7 @@ void Chassis_Control(Chassis_Frame_t frame, Chassis_Mode_t mode, float x, float 
         /* 位置模式 */
         case Chassis_Position: {
             static uint8_t chassis_arrived = 0;
-                static float TOL_DIS = 0.001f; // 到位判定
+            static float TOL_DIS = 0.008f; // 到位判定
 
             float ex = x - Chassis.GlobalPos.x;
             float ey = y - Chassis.GlobalPos.y;
@@ -135,16 +135,16 @@ void Chassis_Control(Chassis_Frame_t frame, Chassis_Mode_t mode, float x, float 
             }
             else
             {
-                if (d > TOL_DIS) chassis_arrived = 0;
+                if (d > 2.0f * TOL_DIS) chassis_arrived = 0;
 
                 Total_trace.pos_target = d;
                 Total_trace.pos_act    = 0.0f;
-                Trace_Update_fix(&Total_trace, 0.005f);
+                Trace_Update(&Total_trace, 0.005f);
 
                 // chassis_pos.Tar = 0.0f;
                 // chassis_pos.Act = -1.0f * d;
                 // PID_Controllor(&chassis_pos);
-                //float vref = fminf(Total_trace.vref,chassis_pos.Out);
+                // float vref = fminf(Total_trace.vref,chassis_pos.Out);
 
                 float vref = Total_trace.vref;
 
@@ -177,22 +177,40 @@ void Chassis_Control(Chassis_Frame_t frame, Chassis_Mode_t mode, float x, float 
         Chassis.targetVel.w = z;
         Chassis.targetPos.yaw = para;
     } else {
-        // float yaw_err = Chassis.targetPos.yaw - para;
-        // if (yaw_err >  M_PI)  yaw_err -= 2.0f * (float)M_PI;
-        // else if (yaw_err < -M_PI) yaw_err += 2.0f * (float)M_PI;
+        // chassis_pos_yaw.Tar = Chassis.targetPos.yaw;
+        // chassis_pos_yaw.Act = para;
+        // PID_Controllor(&chassis_pos_yaw);
+        // Chassis.targetVel.w = chassis_pos_yaw.Out;
+        float yaw_err = Chassis.targetPos.yaw - para;
+        while (yaw_err >  (float)M_PI) yaw_err -= 2.0f*(float)M_PI;
+        while (yaw_err < -(float)M_PI) yaw_err += 2.0f*(float)M_PI;
 
-        chassis_pos_yaw.Tar = Chassis.targetPos.yaw;
-        chassis_pos_yaw.Act = para;
-        PID_Controllor(&chassis_pos_yaw);
-        Chassis.targetVel.w = chassis_pos_yaw.Out;
-
-        // Yaw_trace.pos_target = Chassis.targetPos.yaw;
-        // Yaw_trace.pos_act = para;
-        // Trace_Update(&Yaw_trace,0.005f);
-        // Chassis.targetVel.w = Yaw_trace.vref;
-
+        if (fabsf(yaw_err) < 0.005f) {
+            Chassis.targetVel.w = 0.0f;
+            PID_Reset(&chassis_pos_yaw);
+        } else {
+            chassis_pos_yaw.Tar = para + yaw_err;
+            chassis_pos_yaw.Act = para;
+            PID_Controllor(&chassis_pos_yaw);
+            Chassis.targetVel.w = chassis_pos_yaw.Out;
+        }
 
     }
+
+    //
+    // if (mode == Chassis_Position)
+    // {
+    //     float yaw_err = Chassis.targetPos.yaw - para;
+    //     while (yaw_err >  (float)M_PI) yaw_err -= 2.0f * (float)M_PI;
+    //     while (yaw_err < -(float)M_PI) yaw_err += 2.0f * (float)M_PI;
+    //
+    //     if (fabsf(z) > 0.001f ||   fabsf(yaw_err) > 0.05f)
+    //     {
+    //         Chassis.targetVel.v_x = 0.0f;
+    //         Chassis.targetVel.v_y = 0.0f;
+    //     }
+    // }
+
 
     if (frame == Chassis_Global || mode == Chassis_Position) {
         Chassis.targetWheel = Chassis_IK_Global2Wheel(&Chassis.targetVel, para);

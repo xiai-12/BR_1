@@ -12,9 +12,9 @@
  *  目标值、实际值 单位是 m/s
  */
 
-static float DIS_BRK = 0.025f;// 减速距离
-static float DIS_TOL = 0.001f;// 到位判定
-static float MIN_SPD = 0.01f; // 最小速度，克服静摩擦
+static float DIS_BRK = 0.001f;// 减速距离
+static float DIS_TOL = 0.0005f;// 到位判定
+static float MIN_SPD = 0.005f; // 最小速度，克服静摩擦
 
 void Trace_Update_fix(Trace* t, float dt)
 {

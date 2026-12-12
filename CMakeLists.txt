@@ -55,7 +55,9 @@ add_executable(${CMAKE_PROJECT_NAME}
         Core/Application/src/nrf_cmd.c
         Core/Application/Structure/Shengjiang/Shengjiang.c
         Core/Application/Structure/Shengjiang/Shengjiang.h
-        Core/Hardware/Robstride/Robstride.c)
+        Core/Hardware/Robstride/Robstride.c
+        Core/Hardware/Chassis/chassis_move.c
+        Core/Hardware/Chassis/chassis_move.h)
 
 # print float
 target_link_options(${PROJECT_NAME} PRIVATE -u _printf_float)

@@ -22,10 +22,11 @@ typedef struct  Uart_rx_struct{
     volatile uint16_t line_rx_len;     // 接收数据个数
 }uart_rx_struct;
 
-extern uart_rx_struct serial_uart,vision_uart,locator_uart,tjc_uart;
+extern uart_rx_struct serial_uart,vision_uart,locator_uart;
 
 void SERIAL_printf (char *fmt, ...);
 void Vision_printf (char *fmt, ...);
+void L1s_printf (char *fmt, ...);
 
 HAL_StatusTypeDef Uart_rx_init(uart_rx_struct* uart_rx,UART_HandleTypeDef* uart_handle, uint8_t line_max);
 void Uart_callback_func(uart_rx_struct* uart_rx, uint16_t size);

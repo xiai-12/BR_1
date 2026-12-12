@@ -16,10 +16,12 @@
 #include "serial_cmd.h"
 
 #define CHASSIS_S   0.0750f // 轮子半径
-#define CHASSIS_R   0.564f // 轮子距离中心的距离
+#define CHASSIS_R   0.238f // 轮子距离中心的距离
 
-#define LOCATER_LIDAR_OFFSET_X_M         (-0.0695f)   // 雷达在底盘中心 -X 方向
-#define LOCATER_LIDAR_OFFSET_Y_M         (-0.2375f)   // 雷达在底盘中心 -Y 方向
+// #define LOCATER_LIDAR_OFFSET_X_M         (0.0605f)   // 雷达在底盘中心 -X 方向  -0.0695+ 0.13=0.0605
+// #define LOCATER_LIDAR_OFFSET_Y_M         (0.2625f)   // 雷达在底盘中心 -Y 方向   -0.2375+0.50=0.2625
+#define LOCATER_LIDAR_OFFSET_X_M         (-0.063f)   // 雷达在底盘中心 -X 方向
+#define LOCATER_LIDAR_OFFSET_Y_M         (-0.261f)   // 雷达在底盘中心 -Y 方向
 #define LOCATER_LIDAR_YAW_OFFSET          0.0f        // 雷达相对底盘无航向偏角
 
 #define SQRT2   (float)M_SQRT2
@@ -112,7 +114,7 @@ typedef struct {
 
 extern Chassis_t Chassis;
 extern PID_Structor chassis_pos,chassis_pos_yaw;
-extern Trace Pos_x_trace,Pos_y_trace,Yaw_trace,Total_trace;
+extern Trace Pos_x_trace,Pos_y_trace,Total_trace;
 extern Chassis_Velocity_t chassis_speed;
 extern Chassis_WheelType_t chassis_wheel_type;
 extern Chassis_Velocity_t chassis_position;

@@ -24,9 +24,17 @@ FDCAN_TxHeaderTypeDef m3508_tx_header_1,m3508_tx_header_2;
 
 PID_Improve speed_im = {
     .integral_limit = 1,.integral_limit_val = 20000,
+    .variable_integal = 1,.variable_integal_k = 0.003f,
+    .deriv_on_meas = 1,
+    .deriv_filter = 1, .deriv_filter_alpha = 0.8f,
+};
+
+PID_Improve chassis_speed_im = {
+    .integral_limit = 1,.integral_limit_val = 20000,
     .variable_integal = 0,.variable_integal_k = 0.003f,
     .deriv_on_meas = 1,
     .deriv_filter = 1, .deriv_filter_alpha = 0.8f,
+    .out_dead_zone = 1, .out_dead_zone_val = 40.0f
 };
 
 /*
@@ -64,20 +72,20 @@ HAL_StatusTypeDef M3508_Init(void)
     m3508_tx_header_2.TxEventFifoControl = FDCAN_NO_TX_EVENTS;
     m3508_tx_header_2.TxFrameType= FDCAN_DATA_FRAME;
 
-    PID_Init(&m3508_data[Motor1_3508].speed_pid,8.0f,0.25f,6.0f,15000,-15000,&speed_im);
-    PID_Init(&m3508_data[Motor2_3508].speed_pid,8.0f,0.25f,6.0f,15000,-15000,&speed_im);
-    PID_Init(&m3508_data[Motor3_3508].speed_pid,10.0f,0.3f,8.0f,15000,-15000,&speed_im);
-    PID_Init(&m3508_data[Motor4_3508].speed_pid,10.0f,0.3f,8.0f,15000,-15000,&speed_im);
+    PID_Init(&m3508_data[Motor1_3508].speed_pid,12.0f,0.25f,8.0f,12000,-12000,&chassis_speed_im);
+    PID_Init(&m3508_data[Motor2_3508].speed_pid,12.0f,0.20f,8.0f,12000,-12000,&chassis_speed_im);
+    PID_Init(&m3508_data[Motor4_3508].speed_pid,14.0f,0.25f,8.0f,12000,-12000,&chassis_speed_im);
+    PID_Init(&m3508_data[Motor3_3508].speed_pid,14.0f,0.30f,8.0f,12000,-12000,&chassis_speed_im);
 
-    PID_Init(&m3508_data[Motor5_3508].speed_pid,18.0f,0.25f,2.0f,15000,-15000,&speed_im);
-    PID_Init(&m3508_data[Motor6_3508].speed_pid,18.0f,0.25f,2.0f,15000,-15000,&speed_im);
-    PID_Init(&m3508_data[Motor7_3508].speed_pid,18.0f,0.25f,2.0f,15000,-15000,&speed_im);
-    PID_Init(&m3508_data[Motor8_3508].speed_pid,18.0f,0.25f,2.0f,15000,-15000,&speed_im);
-
-    PID_Init(&m3508_data2[Motor5_3508_2].speed_pid,14.0f,0.25f,2.0f,8000,-8000,&speed_im);
-    PID_Init(&m3508_data2[Motor6_3508_2].speed_pid,14.0f,0.25f,2.0f,8000,-8000,&speed_im);
-    PID_Init(&m3508_data2[Motor7_3508_2].speed_pid,14.0f,0.25f,2.0f,8000,-8000,&speed_im);
-    PID_Init(&m3508_data2[Motor8_3508_2].speed_pid,14.0f,0.25f,2.0f,8000,-8000,&speed_im);
+    // PID_Init(&m3508_data[Motor1_3508].speed_pid,18.0f,0.25f,2.0f,15000,-15000,&speed_im);
+    // PID_Init(&m3508_data[Motor2_3508].speed_pid,18.0f,0.25f,2.0f,15000,-15000,&speed_im);
+    // PID_Init(&m3508_data[Motor3_3508].speed_pid,18.0f,0.25f,2.0f,15000,-15000,&speed_im);
+    // PID_Init(&m3508_data[Motor4_3508].speed_pid,18.0f,0.25f,2.0f,15000,-15000,&speed_im);
+    //
+    // PID_Init(&m3508_data2[Motor5_3508_2].speed_pid,14.0f,0.25f,2.0f,8000,-8000,&speed_im);
+    // PID_Init(&m3508_data2[Motor6_3508_2].speed_pid,14.0f,0.25f,2.0f,8000,-8000,&speed_im);
+    // PID_Init(&m3508_data2[Motor7_3508_2].speed_pid,14.0f,0.25f,2.0f,8000,-8000,&speed_im);
+    // PID_Init(&m3508_data2[Motor8_3508_2].speed_pid,14.0f,0.25f,2.0f,8000,-8000,&speed_im);
     return HAL_OK;
 }
 

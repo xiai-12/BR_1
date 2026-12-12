@@ -68,13 +68,30 @@ typedef struct Vision_CMD_Structor
     float pos_x_tar;
     float pos_y_tar;
     float yaw_tar;
-    float w_tar;
 
+    bool new_tar;
 }Vision_CMD;
+
+// 码盘+imu数据接收体
+#define LOCATER_ENCODER_PPR              2048.0f
+#define LOCATER_ENCODER_SCALE_P_M        0.00771069429f
+#define LOCATER_ENCODER_SCALE_Q_M        0.00771069429f
+
+typedef struct Encoder_imu_Structor
+{
+    float x_total_count;    // x累计值
+    float y_total_count;    // y累计值
+    float x_turns;          // x圈数
+    float y_turns;          // y圈数
+    float x_distance;       // x距离，m
+    float y_distance;       // y距离，m
+    float yaw;              // 航向角
+}Locator_CMD;
 
 // pid结构体可外部引用
 extern Serial_CMD Serial_cmd_structor;
 extern Vision_CMD Vision_cmd_structor;
+extern Locator_CMD Encoder_imu_cmd_structor;
 
 void Parse_serial_line(char *cmd);
 void Parse_vision_line(const uint8_t* cmd, uint16_t len);

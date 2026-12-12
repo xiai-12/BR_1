@@ -12,6 +12,7 @@
 #include "Key/key.h"
 #include "nrf_cmd.h"
 #include "Chassis/chassis.h"
+#include "Chassis/chassis_move.h"
 #include "Usart/Serial.h"
 #include "Filter/filter.h"
 #include "PID/pid.h"
