@@ -34,9 +34,9 @@ void Nrf_UpdateChassisCmd(void)
         return;
     }
 
-    vx = VX_SIGN * Stick_Norm(c.l_y) * VX_MAX;
-    vy = VY_SIGN * Stick_Norm(c.l_x) * VY_MAX;
-    w  = W_SIGN  * Stick_Norm(c.r_x) * W_MAX;
+    vx = VX_SIGN * Stick_Norm(c.r_x)  * VX_MAX;
+    vy = VY_SIGN * Stick_Norm(c.r_y) * VY_MAX;
+    w  = W_SIGN  * Stick_Norm(c.l_x) * W_MAX;
 
 
     need = 0.70710678f * (fabsf(vx) + fabsf(vy)) + CHASSIS_R * fabsf(w);

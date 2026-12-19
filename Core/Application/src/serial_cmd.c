@@ -420,7 +420,7 @@ void StartSerialTxTask(void *argument)
     for(;;)
     {
         // 遥控器数据
-        //SERIAL_printf("%f,%f,%f,%f,%f,%f\r\n",nrf_chassis_cmd.vx,nrf_chassis_cmd.vy,nrf_chassis_cmd.w,chassis_speed.v_x,chassis_speed.v_y,chassis_speed.w);
+        //SERIAL_printf("%f,%f,%f,%f,%f,%f\r\n",nrf_chassis_cmd.vx,nrf_chassis_cmd.vy,nrf_chassis_cmd.w,Chassis.targetVel.v_x,Chassis.targetVel.v_y,Chassis.targetVel.w);
 
         // 视觉数据
         //SERIAL_printf("%f,%f,%f\r\n",Vision_cmd_structor.pos_x,Vision_cmd_structor.pos_y,Vision_cmd_structor.yaw);
@@ -428,7 +428,7 @@ void StartSerialTxTask(void *argument)
         // 码盘数据
         //SERIAL_printf("%f,%f,%f,%f,%f\r\n",Locator_cmd_structor.x_total_count,Locator_cmd_structor.x_turns,Locator_cmd_structor.y_total_count,Locator_cmd_structor.y_turns,Locator_cmd_structor.yaw);
 
-        // SERIAL_printf("%f,%f,%f,%f,%f,%f,%f,%f\r\n",m3508_data2[Motor5_3508_2].turns,m3508_data2[Motor6_3508_2].turns,m3508_data2[Motor7_3508_2].turns,m3508_data2[Motor8_3508_2].turns,
+        //SERIAL_printf("%f,%f,%f,%f,%f,%f,%f,%f\r\n",m3508_data2[Motor5_3508_2].turns,m3508_data2[Motor6_3508_2].turns,m3508_data2[Motor7_3508_2].turns,m3508_data2[Motor8_3508_2].turns,
         //     m3508_data2[Motor5_3508_2].speed_pid.Out,m3508_data2[Motor6_3508_2].speed_pid.Out,m3508_data2[Motor7_3508_2].speed_pid.Out,m3508_data2[Motor8_3508_2].speed_pid.Out);
         if (Serial_cmd_structor.debug_mode == DEBUG_FALSE)
         {
@@ -458,7 +458,27 @@ void StartSerialTxTask(void *argument)
 
                 break;
                 case MODE_4:
-                   SERIAL_printf("%f,%f,%f,%f\r\n",m3508_data[Motor1_3508].turns,m3508_data[Motor2_3508].turns,m3508_data[Motor3_3508].turns,m3508_data[Motor4_3508].turns);
+
+                    for (uint8_t i = 1; i <= 4; i++)
+                    {
+                        motor_request_state(PORT1, i);
+                        motor_request_temp(PORT1, i);
+                    }
+
+                    p_motor_state_s motor1 = motor_get_state(PORT1, 1);
+                    p_motor_state_s motor2 = motor_get_state(PORT1, 2);
+                    p_motor_state_s motor3 = motor_get_state(PORT1, 3);
+                    p_motor_state_s motor4 = motor_get_state(PORT1, 4);
+
+                    if (motor1 == NULL || motor2 == NULL || motor3 == NULL || motor4 == NULL)
+                    {
+                        SERIAL_printf("motor state pointer NULL\r\n");
+                        break;
+                    }
+
+                    SERIAL_printf("pos:%.3f,%.3f,%.3f,%.3f temp:%.1f,%.1f,%.1f,%.1f\r\n",
+                                  motor1->position, motor2->position, motor3->position, motor4->position,
+                                  motor1->mos_temp, motor2->mos_temp, motor3->mos_temp, motor4->mos_temp);
 
                     // if (Serial_cmd_structor.angle == 0)
                     // {
@@ -476,6 +496,9 @@ void StartSerialTxTask(void *argument)
                     // {
                     //     SERIAL_printf("%f,%f,%f,%f\r\n",m3508_data[Motor4_3508].speed_pid.Tar,m3508_data[Motor4_3508].speed_pid.Act);
                     // }
+                break;
+            case MODE_5:
+                SERIAL_printf("%f,%f,%f,%f\r\n",EL05_1.Pos_Info.Angle,EL05_2.Pos_Info.Angle,EL05_3.Pos_Info.Angle,EL05_4.Pos_Info.Angle);
                 break;
                 default:
                 break;

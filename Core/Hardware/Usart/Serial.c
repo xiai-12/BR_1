@@ -21,7 +21,7 @@ void Vision_printf (char *fmt, ...){
     va_start(arg_ptr, fmt);
     vsnprintf(buff, sizeof(buff),fmt, arg_ptr);
     va_end(arg_ptr);
-    HAL_UART_Transmit(&huart2,(uint8_t  *)buff,strlen(buff),100);
+    HAL_UART_Transmit(&huart7,(uint8_t  *)buff,strlen(buff),100);
 }
 
 HAL_StatusTypeDef Uart_rx_init(uart_rx_struct* uart_rx,UART_HandleTypeDef* uart_handle, const uint8_t line_max)

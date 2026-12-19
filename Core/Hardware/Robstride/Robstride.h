@@ -123,7 +123,7 @@ typedef struct {
 } RobStride_Motor;
 
 /* Exported variables --------------------------------------------------------*/
-extern RobStride_Motor EL05_1,EL05_3;
+extern RobStride_Motor EL05_1,EL05_2,EL05_3,EL05_4;
 
 /* Exported function declarations --------------------------------------------*/
 HAL_StatusTypeDef RobStride_Motor_Init(RobStride_Motor *motor, uint8_t CAN_Id);

@@ -23,8 +23,9 @@
 #include "BSP/bmi088.h"
 #include "Robstride/Robstride.h"
 #include "Shengjiang/Shengjiang.h"
-
-void Mode5_GetPositions(float positions[4]);
+#include "BSP/bsp_flash.h"
+#include "BSP/bsp_buzzer.h"
+#include "Hightorque/Hightor_ctl.h"
 
 void Motor_Reset(void);
 

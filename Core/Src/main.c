@@ -22,6 +22,7 @@
 #include "cmsis_os2.h"
 #include "dma.h"
 #include "fdcan.h"
+#include "octospi.h"
 #include "spi.h"
 #include "tim.h"
 #include "usart.h"
@@ -101,7 +102,6 @@ int main(void)
   MX_DMA_Init();
   MX_FDCAN1_Init();
   MX_USART1_UART_Init();
-  MX_USART2_UART_Init();
   MX_UART7_Init();
   MX_SPI1_Init();
   MX_TIM3_Init();
@@ -109,6 +109,7 @@ int main(void)
   MX_SPI2_Init();
   MX_FDCAN2_Init();
   MX_USART10_UART_Init();
+  MX_OCTOSPI1_Init();
   /* USER CODE BEGIN 2 */
 
   /* USER CODE END 2 */

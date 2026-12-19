@@ -57,7 +57,20 @@ add_executable(${CMAKE_PROJECT_NAME}
         Core/Application/Structure/Shengjiang/Shengjiang.h
         Core/Hardware/Robstride/Robstride.c
         Core/Hardware/Chassis/chassis_move.c
-        Core/Hardware/Chassis/chassis_move.h)
+        Core/Hardware/Chassis/chassis_move.h
+        Core/Hardware/BSP/bsp_flash.c
+        Core/Hardware/BSP/bsp_flash.h
+        Core/Hardware/BSP/bsp_buzzer.c
+        Core/Hardware/BSP/bsp_buzzer.h
+        Core/Hardware/Hightorque/hightorque_can.c
+        Core/Hardware/Hightorque/hightorque_can.h
+        Core/Hardware/Hightorque/motor.c
+        Core/Hardware/Hightorque/motor.h
+        Core/Hardware/Hightorque/convert.c
+        Core/Hardware/Hightorque/convert.h
+        Core/Hardware/Hightorque/Hightor_ctl.c
+        Core/Hardware/Hightorque/Hightor_ctl.h
+)
 
 # print float
 target_link_options(${PROJECT_NAME} PRIVATE -u _printf_float)

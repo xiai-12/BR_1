@@ -1,7 +1,9 @@
 #include "motor_control.h"
 #include "serial_cmd.h"
+#include "Hightorque/motor.h"
 
 int16_t amp_zero[8] = {0};
+float robstride_pos[4] = {0.0f};
 
 void StartMotorCtlTask(void *argument)
 {
@@ -15,15 +17,28 @@ void StartMotorCtlTask(void *argument)
     M3508_Init();
     Chassis_Init();
 
+    RobStride_Motor_Init(&EL05_1,0x01);
+    RobStride_Motor_Init(&EL05_2,0x02);
+    RobStride_Motor_Init(&EL05_3,0x03);
+    RobStride_Motor_Init(&EL05_4,0x04);
     bsp_can_init();
-    RobStride_CAN_Init();
+    bsp_can2_init();
 
-    HAL_GPIO_WritePin(POWER_EN_GPIO_Port,POWER_EN_Pin,GPIO_PIN_SET);
+    HAL_Delay(200);
+    RobStride_Motor_Pos_control(&EL05_1, 0.0f,0.0f,0.0f);
+    RobStride_Motor_Pos_control(&EL05_2, 0.0f,0.0f,0.0f);
+    RobStride_Motor_Pos_control(&EL05_3, 0.0f,0.0f,0.0f);
+    RobStride_Motor_Pos_control(&EL05_4, 0.0f,0.0f,0.0f);
+    robstride_pos[0] = EL05_1.Pos_Info.Angle;
+    robstride_pos[1] = EL05_2.Pos_Info.Angle;
+    robstride_pos[2] = EL05_3.Pos_Info.Angle;
+    robstride_pos[3] = EL05_4.Pos_Info.Angle;
+
+    //HAL_GPIO_WritePin(POWER_EN_GPIO_Port,POWER_EN_Pin,GPIO_PIN_SET);
 
     static uint8_t stop_flag = 0;
     static uint16_t btn_last = 0;
     static uint8_t last_mode = 0xFF;
-
     /* Infinite loop */
     for(;;)
     {
@@ -36,6 +51,20 @@ void StartMotorCtlTask(void *argument)
             Serial_cmd_structor.location_tar = Serial_cmd_structor.speed_tar = 0;
         }
         btn_last = nrf_chassis_cmd.button;
+
+        // 判断是否切换模式
+        // if (last_mode != Serial_cmd_structor.motor_mode)
+        // {
+        //     switch (Serial_cmd_structor.motor_mode){
+        //         case MODE_3:
+        //             Serial_cmd_structor.x = Serial_cmd_structor.y = Serial_cmd_structor.w = 0.0f;
+        //         break;
+        //         default:
+        //         break;
+        //     }
+        //
+        // }
+        // last_mode = Serial_cmd_structor.motor_mode;
 
         // 按键或者串口开启二选一
         //if ((Serial_cmd_structor.debug_mode == DEBUG_FALSE || nrf_chassis_cmd.keys == 4) && !stop_flag)
@@ -82,11 +111,69 @@ void StartMotorCtlTask(void *argument)
                 }
 
                 case MODE_4:
+                    {
+                        // id 6 8 正值  5 7 负值4
+                        // Shengj_Trigger();
+                        // id 1 57.69turns  id 2 -57.47turns    -24.42turns
+                        static uint8_t hightor_flag = 0;
 
-                    // id 6 8 正值  5 7 负值4
-                    // Shengj_Trigger();
-                    // id 1 57.69turns  id 2 -57.47turns    -24.42turns
-                    break;
+                        if (Is_Key_Clicked())
+                        {
+                            if (hightor_flag == 0)
+                            {
+                                hightor_flag = 1;
+                            }
+                            else
+                            {
+                                hightor_flag = 0;
+                                motor_stop(PORT1, 1);
+                                motor_stop(PORT1, 2);
+                                motor_stop(PORT1, 3);
+                                motor_stop(PORT1, 4);
+                                break;
+                            }
+                        }
+
+                        if (hightor_flag == 1)
+                        {
+                            motor_pos_velmax_acc(PORT1, 1,Serial_cmd_structor.location_tar,Serial_cmd_structor.speed_tar,Serial_cmd_structor.speed_tar/2.0f);
+                            motor_pos_velmax_acc(PORT1, 2,Serial_cmd_structor.location_tar,Serial_cmd_structor.speed_tar,Serial_cmd_structor.speed_tar/2.0f);
+                            motor_pos_velmax_acc(PORT1, 3,Serial_cmd_structor.location_tar,Serial_cmd_structor.speed_tar,Serial_cmd_structor.speed_tar/2.0f);
+                            motor_pos_velmax_acc(PORT1, 4,Serial_cmd_structor.location_tar,Serial_cmd_structor.speed_tar,Serial_cmd_structor.speed_tar/2.0f);
+                        }
+                        else
+                        {
+                            motor_stop(PORT1, 1);
+                            motor_stop(PORT1, 2);
+                            motor_stop(PORT1, 3);
+                            motor_stop(PORT1, 4);
+                        }
+
+                        break;
+                    }
+                case MODE_5:
+                    {
+                        static uint8_t count = 0;
+                        if (count >= 4)
+                        {
+                            if (Is_Key_Clicked())
+                            {
+                                SERIAL_printf("pp mode\r\n");
+                                RobStride_Motor_Pos_control(&EL05_1, Serial_cmd_structor.location_tar+robstride_pos[0],Serial_cmd_structor.speed_tar, Serial_cmd_structor.speed_tar/2.0f);
+                                RobStride_Motor_Pos_control(&EL05_2, Serial_cmd_structor.location_tar+robstride_pos[1],Serial_cmd_structor.speed_tar, Serial_cmd_structor.speed_tar/2.0f);
+                                RobStride_Motor_Pos_control(&EL05_3, Serial_cmd_structor.location_tar+robstride_pos[2],Serial_cmd_structor.speed_tar, Serial_cmd_structor.speed_tar/2.0f);
+                                RobStride_Motor_Pos_control(&EL05_4, Serial_cmd_structor.location_tar+robstride_pos[3],Serial_cmd_structor.speed_tar, Serial_cmd_structor.speed_tar/2.0f);
+                            }
+
+                            Set_RobStride_Motor_parameter(&EL05_1, 0x7016, Serial_cmd_structor.location_tar+robstride_pos[0]);
+                            Set_RobStride_Motor_parameter(&EL05_2, 0x7016, Serial_cmd_structor.location_tar+robstride_pos[1]);
+                            Set_RobStride_Motor_parameter(&EL05_3, 0x7016, Serial_cmd_structor.location_tar+robstride_pos[2]);
+                            Set_RobStride_Motor_parameter(&EL05_4, 0x7016, Serial_cmd_structor.location_tar+robstride_pos[3]);
+                            count = 0;
+                        }
+                        count ++;
+                        break;
+                    }
                 default:
                     break;
             }
@@ -98,6 +185,11 @@ void StartMotorCtlTask(void *argument)
             M3508_SendData(&hfdcan1,&m3508_tx_header_2,amp_zero);
             M3508_SendData(&hfdcan2,&m3508_tx_header_1,amp_zero);
             M3508_SendData(&hfdcan2,&m3508_tx_header_2,amp_zero);
+
+            motor_stop(PORT1, 1);
+            motor_stop(PORT1, 2);
+            motor_stop(PORT1, 3);
+            motor_stop(PORT1, 4);
         }
         vTaskDelayUntil(&xLastWakeTime, xPeriod);
 
@@ -123,10 +215,22 @@ void HAL_FDCAN_RxFifo0Callback(FDCAN_HandleTypeDef *hfdcan, uint32_t RxFifo0ITs)
     {
         while (HAL_FDCAN_GetRxMessage(&hfdcan1, FDCAN_RX_FIFO0, &hdr, d) == HAL_OK)
         {
-            //if (hdr.IdType == FDCAN_EXTENDED_ID) return;
-            switch (hdr.Identifier)
+            if (hdr.IdType == FDCAN_EXTENDED_ID)
             {
-                // dji-m3508
+                uint8_t motor_id = (uint8_t)((hdr.Identifier >> 8) & 0xFF);
+                switch (motor_id) {
+                    case 0x01: RobStride_Motor_Analysis(&EL05_1, d, hdr.Identifier); break;
+                    case 0x02: RobStride_Motor_Analysis(&EL05_2, d, hdr.Identifier); break;
+                    case 0x03: RobStride_Motor_Analysis(&EL05_3, d, hdr.Identifier); break;
+                    case 0x04: RobStride_Motor_Analysis(&EL05_4, d, hdr.Identifier); break;
+                    default: break;
+                }
+            }
+            else if (hdr.IdType == FDCAN_STANDARD_ID)
+            {
+                switch (hdr.Identifier)
+                {
+                    // dji-m3508
                 case 0x201:
                     m3508_motor_callback(&hdr,&m3508_data[Motor1_3508],d);
                     break;
@@ -157,6 +261,7 @@ void HAL_FDCAN_RxFifo0Callback(FDCAN_HandleTypeDef *hfdcan, uint32_t RxFifo0ITs)
                     break;
                 default:
                     break;;
+                }
             }
         }
     }
@@ -193,24 +298,13 @@ void HAL_FDCAN_RxFifo0Callback(FDCAN_HandleTypeDef *hfdcan, uint32_t RxFifo0ITs)
                     case 0x208:
                         m3508_motor_callback(&hdr,&m3508_data2[Motor8_3508_2],d);
                         break;
-                    case 0x010:
-                        dm_motor_callback(&hdr,d);
-                        break;
                     default:
                         break;;
                 }
             }
-
             else if (hdr.IdType == FDCAN_EXTENDED_ID)
             {
-                switch ((uint8_t) ((hdr.Identifier & 0xFF00) >> 8))
-                {
-                case 0x01:
-                    RobStride_Motor_Analysis(&EL05_1, d, hdr.Identifier);
-                    break;
-                default:
-                    break;
-                }
+                motor_process_rx_frame(&hfdcan2, &hdr, d);
             }
         }
     }

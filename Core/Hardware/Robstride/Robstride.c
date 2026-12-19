@@ -80,40 +80,8 @@ static uint8_t s_can_bus_ready = 0;     /* CAN 总线已启动标志，可重入
  */
 HAL_StatusTypeDef RobStride_CAN_Init(void)
 {
-    if (s_can_bus_ready) return HAL_OK;
-
-    if (HAL_FDCAN_ConfigGlobalFilter(&Robostride_hcan,FDCAN_REJECT, FDCAN_REJECT,FDCAN_FILTER_REMOTE,FDCAN_FILTER_REMOTE) != HAL_OK)
-        return HAL_ERROR;
-
-    FDCAN_FilterTypeDef ext_filter;
-    ext_filter.IdType       = FDCAN_EXTENDED_ID;
-    ext_filter.FilterIndex  = 0;
-    ext_filter.FilterType   = FDCAN_FILTER_MASK;
-    ext_filter.FilterConfig = FDCAN_FILTER_TO_RXFIFO0;
-    ext_filter.FilterID1    = 0x00000000U;
-    ext_filter.FilterID2    = 0x00000000U;
-    if (HAL_FDCAN_ConfigFilter(&Robostride_hcan, &ext_filter) != HAL_OK) {
-        return HAL_ERROR;
-    }
-
-    FDCAN_FilterTypeDef std_filter;
-    std_filter.IdType       = FDCAN_STANDARD_ID;
-    std_filter.FilterIndex  = 0;                    // 标准过滤器索引0，和扩展的0不冲突
-    std_filter.FilterType   = FDCAN_FILTER_MASK;
-    std_filter.FilterConfig = FDCAN_FILTER_TO_RXFIFO0;
-    std_filter.FilterID1    = 0x000;                // mask=0 → 全放行标准帧
-    std_filter.FilterID2    = 0x000;                // 想只放行某几个就设具体的 ID/mask
-    if (HAL_FDCAN_ConfigFilter(&Robostride_hcan, &std_filter) != HAL_OK) {
-        return HAL_ERROR;
-    }
-
-    if (HAL_FDCAN_Start(&Robostride_hcan) != HAL_OK) {
-        return HAL_ERROR;
-    }
-    if (HAL_FDCAN_ActivateNotification(&Robostride_hcan,FDCAN_IT_RX_FIFO0_NEW_MESSAGE, 0) != HAL_OK) {
-        return HAL_ERROR;
-    }
-
+    /* CAN 总线（过滤器 + Start + 中断通知）已统一在 bsp_can_init()/can_filter_init()
+       中完成，这里不再重复配置，只保留函数签名以兼容调用方。 */
     s_can_bus_ready = 1;
     return HAL_OK;
 }
@@ -151,22 +119,12 @@ static void CAN_SendExtData(FDCAN_HandleTypeDef *hcan, uint32_t ExtId, uint8_t *
     }
 }
 
-
-// 初始化函数
-// void RobStride_Motor_Init(RobStride_Motor *motor, uint8_t CAN_Id) {
-//     motor->CAN_ID = CAN_Id;
-//     motor->Master_CAN_ID = 0xFD;
-//     motor->Motor_Set_All.set_motor_mode = CSP_control_mode;
-//     data_read_write_init(&motor->drw, RobStride_Index_List);
-// }
-
 HAL_StatusTypeDef RobStride_Motor_Init(RobStride_Motor *motor, uint8_t CAN_Id) {
     motor->CAN_ID = CAN_Id;
     motor->Master_CAN_ID = 0xFD;
     motor->Motor_Set_All.set_motor_mode = CSP_control_mode;
     data_read_write_init(&motor->drw, RobStride_Index_List);
-
-    return RobStride_CAN_Init();
+    return HAL_OK;
 }
 
 // IEEE 754浮点数转十六进制
@@ -364,7 +322,9 @@ void Set_ZeroPos(RobStride_Motor *motor) {
     txData[0] = 1;
 
     RobStride_Disable_Motor(motor, 0);
+    HAL_Delay(1);
     CAN_SendExtData(&Robostride_hcan, Id, txData, FDCAN_DLC_BYTES_8);
+    HAL_Delay(1);
     RobStride_Enable_Motor(motor);
 }
 

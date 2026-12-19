@@ -90,7 +90,7 @@ void Chassis_Init(void) {
     Chassis.targetVel.w = 0.0f;
 
     PID_Init(&chassis_pos,1.2f,0.0f,0.0f,1.0f,-1.0f,&chassis_pos_im);
-    PID_Init(&chassis_pos_yaw,1.2f,0.0f,1.0f,1.0f,-1.0f,&pid_im_none);
+    PID_Init(&chassis_pos_yaw,4.0f,0.0f,8.0f,0.8f,-0.8f,&pid_im_none);
 }
 
 /**
@@ -197,7 +197,6 @@ void Chassis_Control(Chassis_Frame_t frame, Chassis_Mode_t mode, float x, float 
 
     }
 
-    //
     // if (mode == Chassis_Position)
     // {
     //     float yaw_err = Chassis.targetPos.yaw - para;
@@ -247,8 +246,8 @@ Chassis_WheelType_t Chassis_IK_Body2Wheel(Chassis_Velocity_t* BodyVelocity) {
 Chassis_WheelType_t Chassis_IK_Global2Wheel(Chassis_Velocity_t* GlobalVelocity, float Yaw) {
     Chassis_Velocity_t body;
 
-    body.v_x = GlobalVelocity->v_x * cosf(Yaw) +  CHASSIS_YAW_SIGN  * GlobalVelocity->v_y * sinf(Yaw);
-    body.v_y = -CHASSIS_YAW_SIGN  * GlobalVelocity->v_x * sinf(Yaw) + GlobalVelocity->v_y * cosf(Yaw);
+    body.v_x = GlobalVelocity->v_x * cosf(Yaw) - GlobalVelocity->v_y * sinf(Yaw);
+    body.v_y = GlobalVelocity->v_x * sinf(Yaw) + GlobalVelocity->v_y * cosf(Yaw);
     body.w = GlobalVelocity->w;
 
     return Chassis_IK_Body2Wheel(&body);
@@ -287,8 +286,8 @@ Chassis_Velocity_t Chassis_FK_Wheel2Global(Chassis_WheelType_t* Wheel, float Yaw
     float cos_yaw = cosf(Yaw);
     float sin_yaw = sinf(Yaw);
 
-    GlobalVelocity.v_x = BodyVelocity.v_x * cos_yaw - CHASSIS_YAW_SIGN * BodyVelocity.v_y * sin_yaw;
-    GlobalVelocity.v_y = CHASSIS_YAW_SIGN * BodyVelocity.v_x * sin_yaw + BodyVelocity.v_y * cos_yaw;
+    GlobalVelocity.v_x = BodyVelocity.v_x * cos_yaw + BodyVelocity.v_y * sin_yaw;
+    GlobalVelocity.v_y = -BodyVelocity.v_x * sin_yaw + BodyVelocity.v_y * cos_yaw;
     GlobalVelocity.w = BodyVelocity.w;
 
     return GlobalVelocity;
